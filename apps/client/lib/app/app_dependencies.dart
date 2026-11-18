@@ -47,6 +47,7 @@ import 'package:overseer_mobile/features/peon/application/peon_management_contro
 import 'package:overseer_mobile/features/peon/data/dio_peon_management_repository.dart';
 import 'package:overseer_mobile/features/peon/data/dio_peon_settings_repository.dart';
 import 'package:overseer_mobile/features/settings/application/enum_preference_controller.dart';
+import 'package:overseer_mobile/features/signoffs/signoff_repository.dart';
 import 'package:overseer_mobile/features/settings/application/sound_pack_controller.dart';
 import 'package:overseer_mobile/features/settings/data/audioplayers_sound_preview_player.dart';
 import 'package:overseer_mobile/features/settings/data/audioplayers_work_sound_player.dart';
@@ -208,6 +209,9 @@ class AppDependencies extends StatelessWidget {
             clock: ref.watch(appClockProvider),
           );
         }),
+        signoffRepositoryProvider.overrideWith(
+          (ref) => SignoffRepository(ref.watch(overseerHttpClientProvider)),
+        ),
         pluginInquiryRepositoryProvider.overrideWith(
           (ref) =>
               DioPluginInquiryRepository(ref.watch(overseerHttpClientProvider)),

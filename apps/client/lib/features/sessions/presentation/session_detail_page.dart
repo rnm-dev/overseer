@@ -38,6 +38,7 @@ import '../../projects/application/projects_controller.dart';
 import '../../projects/domain/project_models.dart';
 import '../../projects/projects.dart';
 import '../../settings/application/sound_pack_controller.dart';
+import '../../signoffs/session_signoff_cards.dart';
 import '../../settings/application/tool_display_controller.dart';
 import '../../settings/domain/sound_pack.dart';
 import '../../settings/domain/tool_display_mode.dart';
@@ -515,134 +516,157 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage>
                           child: SizedBox(
                             width: double.infinity,
                             key: _composerMeasureKey,
-                            child: SessionComposer(
-                              controller: _composerController,
-                              enabled: composerState != null,
-                              pending:
-                                  _readingAttachments ||
-                                  _startingSession ||
-                                  (composerState?.sending ?? false),
-                              pendingLabel: _readingAttachments
-                                  ? 'Reading files…'
-                                  : _startingSession
-                                  ? 'Starting session…'
-                                  : submissionLabel(
-                                      composerState,
-                                      newSession: isNewSession,
-                                    ),
-                              running: isRunning,
-                              queuedCount: composerState?.pending.length ?? 0,
-                              queuedItems: composerState?.queue ?? const [],
-                              busyQueuedItems:
-                                  composerState?.queueActions.keys.toSet() ??
-                                  const {},
-                              error:
-                                  _attachmentError ??
-                                  composerState?.error ??
-                                  composerState?.queueError,
-                              replyTo: composerState?.replyTo,
-                              onClearReplyTo: () => ref
-                                  .read(
-                                    sessionComposerControllerProvider(
-                                      composerScope,
-                                    ).notifier,
-                                  )
-                                  .setReplyTo(null),
-                              attachments: _composerAttachments,
-                              providers:
-                                  composerState?.catalog?.providers ?? const [],
-                              agent: composerState?.agent,
-                              defaultAgent:
-                                  details?.agent ??
-                                  composerState?.catalog?.defaultAgent,
-                              model: composerState?.model,
-                              reasoningEffort: composerState?.reasoningEffort,
-                              // What the composer falls back to with no override:
-                              // the session's own pick, unless the operator has
-                              // moved it to another agent, whose own default the
-                              // sheet resolves for itself.
-                              inheritedModel: agentOverridden
-                                  ? null
-                                  : details?.model,
-                              inheritedReasoningEffort: agentOverridden
-                                  ? null
-                                  : details?.reasoningEffort,
-                              allowAgentSelection: isNewSession,
-                              onAgentChanged: (agent) => ref
-                                  .read(
-                                    sessionComposerControllerProvider(
-                                      composerScope,
-                                    ).notifier,
-                                  )
-                                  .selectAgent(agent),
-                              onModelChanged: (model) => ref
-                                  .read(
-                                    sessionComposerControllerProvider(
-                                      composerScope,
-                                    ).notifier,
-                                  )
-                                  .selectModel(model),
-                              onReasoningEffortChanged: (effort) => ref
-                                  .read(
-                                    sessionComposerControllerProvider(
-                                      composerScope,
-                                    ).notifier,
-                                  )
-                                  .selectReasoningEffort(effort),
-                              onAttach: _showAttachmentOptions,
-                              onContentInserted: _insertKeyboardContent,
-                              onLongTextPasted: _attachPastedText,
-                              dictation: dictation,
-                              onVoiceStart: () async {
-                                final started = await ref
-                                    .read(dictationProvider.notifier)
-                                    .start();
-                                if (started) {
-                                  await HapticFeedback.mediumImpact();
-                                }
-                              },
-                              onVoiceStop: () {
-                                unawaited(HapticFeedback.selectionClick());
-                                unawaited(
-                                  ref.read(dictationProvider.notifier).stop(),
-                                );
-                              },
-                              onVoiceCancel: () => unawaited(
-                                ref.read(dictationProvider.notifier).cancel(),
-                              ),
-                              onRemoveAttachment: (index) {
-                                setState(() {
-                                  _composerAttachments = [
-                                    ..._composerAttachments.take(index),
-                                    ..._composerAttachments.skip(index + 1),
-                                  ];
-                                  _attachmentError = null;
-                                });
-                              },
-                              onSubmit: () => isNewSession
-                                  ? _startSession(composerScope)
-                                  : _submitComposer(composerScope),
-                              onRemoveQueued: (itemId) => ref
-                                  .read(
-                                    sessionComposerControllerProvider(
-                                      composerScope,
-                                    ).notifier,
-                                  )
-                                  .removeQueued(itemId),
-                              onEditQueued: (itemId, prompt) => ref
-                                  .read(
-                                    sessionComposerControllerProvider(
-                                      composerScope,
-                                    ).notifier,
-                                  )
-                                  .editQueued(itemId, prompt),
-                              onSteerQueued: (itemId) => ref
-                                  .read(
-                                    sessionComposerControllerProvider(
-                                      composerScope,
-                                    ).notifier,
-                                  )
-                                  .steerQueued(itemId),
+                            // Sign-offs waiting on a decision sit just above
+                            // the composer; being inside the measured box, the
+                            // transcript's bottom inset makes room for them.
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (currentSession case final current?)
+                                  SessionSignoffCards(
+                                    workspaceId: current.workspaceId,
+                                    peonId: current.peonId,
+                                    sessionId: current.sessionId,
+                                    running: isRunning,
+                                  ),
+                                SessionComposer(
+                                  controller: _composerController,
+                                  enabled: composerState != null,
+                                  pending:
+                                      _readingAttachments ||
+                                      _startingSession ||
+                                      (composerState?.sending ?? false),
+                                  pendingLabel: _readingAttachments
+                                      ? 'Reading files…'
+                                      : _startingSession
+                                      ? 'Starting session…'
+                                      : submissionLabel(
+                                          composerState,
+                                          newSession: isNewSession,
+                                        ),
+                                  running: isRunning,
+                                  queuedCount:
+                                      composerState?.pending.length ?? 0,
+                                  queuedItems: composerState?.queue ?? const [],
+                                  busyQueuedItems:
+                                      composerState?.queueActions.keys
+                                          .toSet() ??
+                                      const {},
+                                  error:
+                                      _attachmentError ??
+                                      composerState?.error ??
+                                      composerState?.queueError,
+                                  replyTo: composerState?.replyTo,
+                                  onClearReplyTo: () => ref
+                                      .read(
+                                        sessionComposerControllerProvider(
+                                          composerScope,
+                                        ).notifier,
+                                      )
+                                      .setReplyTo(null),
+                                  attachments: _composerAttachments,
+                                  providers:
+                                      composerState?.catalog?.providers ??
+                                      const [],
+                                  agent: composerState?.agent,
+                                  defaultAgent:
+                                      details?.agent ??
+                                      composerState?.catalog?.defaultAgent,
+                                  model: composerState?.model,
+                                  reasoningEffort:
+                                      composerState?.reasoningEffort,
+                                  // What the composer falls back to with no override:
+                                  // the session's own pick, unless the operator has
+                                  // moved it to another agent, whose own default the
+                                  // sheet resolves for itself.
+                                  inheritedModel: agentOverridden
+                                      ? null
+                                      : details?.model,
+                                  inheritedReasoningEffort: agentOverridden
+                                      ? null
+                                      : details?.reasoningEffort,
+                                  allowAgentSelection: isNewSession,
+                                  onAgentChanged: (agent) => ref
+                                      .read(
+                                        sessionComposerControllerProvider(
+                                          composerScope,
+                                        ).notifier,
+                                      )
+                                      .selectAgent(agent),
+                                  onModelChanged: (model) => ref
+                                      .read(
+                                        sessionComposerControllerProvider(
+                                          composerScope,
+                                        ).notifier,
+                                      )
+                                      .selectModel(model),
+                                  onReasoningEffortChanged: (effort) => ref
+                                      .read(
+                                        sessionComposerControllerProvider(
+                                          composerScope,
+                                        ).notifier,
+                                      )
+                                      .selectReasoningEffort(effort),
+                                  onAttach: _showAttachmentOptions,
+                                  onContentInserted: _insertKeyboardContent,
+                                  onLongTextPasted: _attachPastedText,
+                                  dictation: dictation,
+                                  onVoiceStart: () async {
+                                    final started = await ref
+                                        .read(dictationProvider.notifier)
+                                        .start();
+                                    if (started) {
+                                      await HapticFeedback.mediumImpact();
+                                    }
+                                  },
+                                  onVoiceStop: () {
+                                    unawaited(HapticFeedback.selectionClick());
+                                    unawaited(
+                                      ref
+                                          .read(dictationProvider.notifier)
+                                          .stop(),
+                                    );
+                                  },
+                                  onVoiceCancel: () => unawaited(
+                                    ref
+                                        .read(dictationProvider.notifier)
+                                        .cancel(),
+                                  ),
+                                  onRemoveAttachment: (index) {
+                                    setState(() {
+                                      _composerAttachments = [
+                                        ..._composerAttachments.take(index),
+                                        ..._composerAttachments.skip(index + 1),
+                                      ];
+                                      _attachmentError = null;
+                                    });
+                                  },
+                                  onSubmit: () => isNewSession
+                                      ? _startSession(composerScope)
+                                      : _submitComposer(composerScope),
+                                  onRemoveQueued: (itemId) => ref
+                                      .read(
+                                        sessionComposerControllerProvider(
+                                          composerScope,
+                                        ).notifier,
+                                      )
+                                      .removeQueued(itemId),
+                                  onEditQueued: (itemId, prompt) => ref
+                                      .read(
+                                        sessionComposerControllerProvider(
+                                          composerScope,
+                                        ).notifier,
+                                      )
+                                      .editQueued(itemId, prompt),
+                                  onSteerQueued: (itemId) => ref
+                                      .read(
+                                        sessionComposerControllerProvider(
+                                          composerScope,
+                                        ).notifier,
+                                      )
+                                      .steerQueued(itemId),
+                                ),
+                              ],
                             ),
                           ),
                         ),

@@ -333,6 +333,12 @@ someone who cannot decide) on the right; the whole row opens the sign-off in a d
 reads `GET /workspaces/:wsId/peons/:peonId/sessions/:sid/signoffs` and
 refreshes when a turn starts or ends, every 20 s and after a decision.
 
+The Flutter client (`apps/client/lib/features/signoffs`, branded and unbranded
+alike) mirrors this: a Sign-offs tab in the Peon page's bottom tab bar
+(Sessions, Projects, Sign-offs, then owner-only Stats and Settings) with a badge of those
+waiting on you (polled every 20 s and on resume), the detail page, and the
+waiting cards just above the session composer.
+
 Not built yet: a marker on awaiting sessions in the session list, an inline
 sign-off card in the transcript, pushes, live updates over
 the workspace socket instead of polling, and reassigning.

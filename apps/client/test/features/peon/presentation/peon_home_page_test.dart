@@ -55,6 +55,11 @@ void _expectSelectedPeonTabUsesTheme(
   expect(icon.color, theme.colorScheme.primary);
 }
 
+Future<void> _openTab(WidgetTester tester, String tab) async {
+  await tester.tap(find.byKey(Key('peon-tab-$tab')));
+  await tester.pumpAndSettle();
+}
+
 void _openPeonNewSession(
   BuildContext context, {
   required String workspaceId,
@@ -141,19 +146,28 @@ void main() {
           ),
         ),
       );
-      for (final width in [1440.0, 1000.0, 500.0]) {
-        tester.view.physicalSize = Size(width, 900);
-        await tester.pumpAndSettle();
-        final contentWidth = fluid || width < 760 ? width : 760.0;
-        expect(
-          tester.getSize(find.byKey(const Key('project-width-project'))).width,
-          contentWidth,
-        );
-        expect(
-          tester.getSize(find.byKey(const Key('session-width-probe'))).width,
-          contentWidth,
-        );
-        expect(tester.takeException(), isNull);
+      for (final tab in ['sessions', 'projects']) {
+        await _openTab(tester, tab);
+        for (final width in [1440.0, 1000.0, 500.0]) {
+          tester.view.physicalSize = Size(width, 900);
+          await tester.pumpAndSettle();
+          final contentWidth = fluid || width < 760 ? width : 760.0;
+          expect(
+            tester
+                .getSize(
+                  find.byKey(
+                    Key(
+                      tab == 'projects'
+                          ? 'project-width-project'
+                          : 'session-width-probe',
+                    ),
+                  ),
+                )
+                .width,
+            contentWidth,
+          );
+          expect(tester.takeException(), isNull);
+        }
       }
     });
   }
@@ -211,6 +225,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openTab(tester, 'projects');
 
     expect(find.byKey(const Key('new-project-action')), findsOneWidget);
     await tester.tap(find.byKey(const Key('new-project-action')));
@@ -237,7 +252,7 @@ void main() {
     );
     await tester.pump();
 
-    _expectSelectedPeonTabUsesTheme(tester, 'Work', theme);
+    _expectSelectedPeonTabUsesTheme(tester, 'Sessions', theme);
     final statsIcon = tester.widget<Icon>(
       find.descendant(
         of: find.byKey(const Key('peon-tab-stats-surface')),
@@ -245,6 +260,8 @@ void main() {
       ),
     );
     expect(statsIcon.color, theme.colorScheme.onSurfaceVariant);
+    await tester.tap(find.byKey(const Key('peon-tab-projects')));
+    await tester.pump();
 
     final package = AppThemePackages.bundled[1];
     final header = tester.widget<Container>(
@@ -280,10 +297,12 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byKey(const Key('projects-loading-shimmer')), findsOneWidget);
     expect(find.byKey(const Key('sessions-loading-shimmer')), findsOneWidget);
-    expect(find.bySemanticsLabel('Loading projects'), findsOneWidget);
     expect(find.bySemanticsLabel('Loading sessions'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('peon-tab-projects')));
+    await tester.pump();
+    expect(find.byKey(const Key('projects-loading-shimmer')), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading projects'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Loading projects…'), findsNothing);
     expect(find.text('Loading sessions'), findsNothing);
@@ -330,33 +349,86 @@ void main() {
       findsOneWidget,
     );
     expect(tester.getSize(find.byKey(const Key('peon-navbar'))).height, 56);
+    // The bottom tab bar: the web Peon menu, owner tabs included.
+    expect(tester.getSize(find.byKey(const Key('peon-tabbar'))).height, 56);
+    final tabCenters = [
+      for (final tab in [
+        'sessions',
+        'projects',
+        'signoffs',
+        'stats',
+        'settings',
+      ])
+        tester.getCenter(find.byKey(Key('peon-tab-$tab'))).dx,
+    ];
+    for (var i = 1; i < tabCenters.length; i++) {
+      expect(tabCenters[i], greaterThan(tabCenters[i - 1]));
+    }
     expect(
-      tester.getSize(find.byKey(const Key('peon-tab-work'))),
-      const Size(40, 40),
-    );
-    expect(
-      tester.getSize(find.byKey(const Key('peon-tab-work-surface'))),
-      const Size.square(36),
-    );
-    expect(
-      tester.getCenter(find.byKey(const Key('peon-tab-stats'))).dx -
-          tester.getCenter(find.byKey(const Key('peon-tab-work'))).dx,
-      40,
-    );
-    expect(
-      tester.getCenter(find.byKey(const Key('peon-tab-settings'))).dx -
-          tester.getCenter(find.byKey(const Key('peon-tab-stats'))).dx,
-      40,
+      tester.getSize(find.byKey(const Key('peon-tab-sessions-surface'))),
+      const Size(48, 28),
     );
     expect(find.text('Marat'), findsOneWidget);
-    expect(find.text('PROJECTS'), findsOneWidget);
+
+    // Sessions is the first tab.
     expect(find.text('SESSIONS'), findsOneWidget);
+    expect(find.text('PROJECTS'), findsNothing);
     expect(
-      tester.getSize(find.byKey(const Key('projects-section-header'))).height,
+      tester.getSize(find.byKey(const Key('sessions-section-header'))).height,
       28,
     );
     expect(
-      tester.getSize(find.byKey(const Key('sessions-section-header'))).height,
+      tester.getTopLeft(find.byKey(const Key('sessions-section-header'))).dy,
+      tester.getBottomLeft(find.byKey(const Key('peon-navbar'))).dy,
+    );
+    expect(
+      tester
+          .widget<Padding>(
+            find.byKey(const Key('sessions-section-header-padding')),
+          )
+          .padding,
+      const EdgeInsets.symmetric(horizontal: 12),
+    );
+    expect(find.text('+ NEW SESSION'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const Key('new-session-action'))).height,
+      tester.getRect(find.byKey(const Key('sessions-section-header'))).height -
+          1,
+    );
+    void expectHeaderSpansViewport(String section) {
+      final headerFinder = find.byKey(Key('$section-section-header'));
+      final header = tester.widget<Container>(headerFinder);
+      expect(
+        (header.decoration! as BoxDecoration).color,
+        AppThemePackages.bundled.first.surfaceHover.withValues(alpha: 0.92),
+      );
+      expect(
+        tester.getSize(headerFinder).width,
+        tester.getSize(find.byType(CustomScrollView)).width,
+      );
+    }
+
+    expectHeaderSpansViewport('sessions');
+    final pinnedHeaders = tester.widgetList<SliverPersistentHeader>(
+      find.byType(SliverPersistentHeader),
+    );
+    expect(pinnedHeaders, hasLength(1));
+    expect(pinnedHeaders.every((header) => header.pinned), isTrue);
+    expect(find.byKey(const Key('pinned-section-header-blur')), findsOneWidget);
+    expect(find.text('No sessions yet', skipOffstage: false), findsOneWidget);
+    expect(
+      tester
+          .widget<Padding>(find.byKey(const Key('peon-screen-padding')))
+          .padding,
+      const EdgeInsets.only(bottom: 32),
+    );
+
+    // Projects has its own tab.
+    await _openTab(tester, 'projects');
+    expect(find.text('PROJECTS'), findsOneWidget);
+    expect(find.text('SESSIONS'), findsNothing);
+    expect(
+      tester.getSize(find.byKey(const Key('projects-section-header'))).height,
       28,
     );
     expect(
@@ -371,57 +443,21 @@ void main() {
           .padding,
       const EdgeInsets.symmetric(horizontal: 12),
     );
-    expect(
-      tester
-          .widget<Padding>(
-            find.byKey(const Key('sessions-section-header-padding')),
-          )
-          .padding,
-      const EdgeInsets.symmetric(horizontal: 12),
-    );
     expect(find.text('+ NEW PROJECT'), findsOneWidget);
-    expect(find.text('+ NEW SESSION'), findsOneWidget);
-    for (final (headerKey, actionKey) in [
-      (
-        const Key('projects-section-header'),
-        const Key('projects-toggle-action'),
-      ),
-      (const Key('projects-section-header'), const Key('new-project-action')),
-      (const Key('sessions-section-header'), const Key('new-session-action')),
+    for (final actionKey in [
+      const Key('projects-toggle-action'),
+      const Key('new-project-action'),
     ]) {
       expect(
         tester.getRect(find.byKey(actionKey)).height,
-        tester.getRect(find.byKey(headerKey)).height - 1,
+        tester
+                .getRect(find.byKey(const Key('projects-section-header')))
+                .height -
+            1,
       );
     }
-    final viewportWidth = tester.getSize(find.byType(CustomScrollView)).width;
-    for (final section in ['projects', 'sessions']) {
-      final headerFinder = find.byKey(Key('$section-section-header'));
-      final header = tester.widget<Container>(headerFinder);
-      expect(
-        (header.decoration! as BoxDecoration).color,
-        AppThemePackages.bundled.first.surfaceHover.withValues(alpha: 0.92),
-      );
-      expect(tester.getSize(headerFinder).width, viewportWidth);
-    }
-    final pinnedHeaders = tester.widgetList<SliverPersistentHeader>(
-      find.byType(SliverPersistentHeader),
-    );
-    expect(pinnedHeaders, hasLength(2));
-    expect(pinnedHeaders.every((header) => header.pinned), isTrue);
-    expect(
-      find.byKey(const Key('pinned-section-header-blur')),
-      findsNWidgets(2),
-    );
-    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    expectHeaderSpansViewport('projects');
     expect(find.text('No projects on this peon yet.'), findsOneWidget);
-    expect(find.text('No sessions yet', skipOffstage: false), findsOneWidget);
-    expect(
-      tester
-          .widget<Padding>(find.byKey(const Key('peon-screen-padding')))
-          .padding,
-      const EdgeInsets.only(bottom: 32),
-    );
 
     await tester.tap(find.text('PROJECTS'));
     await tester.pumpAndSettle();
@@ -496,15 +532,20 @@ void main() {
       ),
     );
     expect(safeArea.bottom, isFalse);
+    // The bottom tab bar takes the safe area; the list ends on top of it.
     expect(
       tester
           .widget<Padding>(find.byKey(const Key('peon-screen-padding')))
           .padding,
-      const EdgeInsets.only(bottom: 66),
+      const EdgeInsets.only(bottom: 32),
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('peon-tabbar'))).height,
+      56 + 34,
     );
     expect(
       tester.getBottomLeft(find.byType(CustomScrollView)).dy,
-      tester.getBottomLeft(find.byKey(const Key('peon-home-page'))).dy,
+      tester.getTopLeft(find.byKey(const Key('peon-tabbar'))).dy,
     );
   });
 
@@ -830,6 +871,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final sessionActivity = tester.widget<Text>(
+      find.byKey(const Key('session-activity-active-project-session')),
+    );
+    expect(sessionActivity.style?.fontFamily, AppTypography.fontFamily);
+    final sessionProjectKey = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('session-active-project-session')),
+        matching: find.text('overseer-mobile'),
+      ),
+    );
+    expect(sessionProjectKey.style?.fontFamily, AppTypography.fontFamily);
+    final sessionEdgeX = tester
+        .getTopLeft(
+          find.byKey(const Key('session-status-active-project-session')),
+        )
+        .dx;
+
+    await _openTab(tester, 'projects');
     expect(find.text('Overseer Mobile'), findsOneWidget);
     expect(find.text('2 members'), findsNothing);
     expect(find.text('•'), findsOneWidget);
@@ -852,18 +911,7 @@ void main() {
     final projectActivity = tester.widget<Text>(
       find.byKey(const Key('project-activity-overseer-mobile')),
     );
-    final sessionActivity = tester.widget<Text>(
-      find.byKey(const Key('session-activity-active-project-session')),
-    );
     expect(projectActivity.style?.fontFamily, AppTypography.fontFamily);
-    expect(sessionActivity.style?.fontFamily, AppTypography.fontFamily);
-    final sessionProjectKey = tester.widget<Text>(
-      find.descendant(
-        of: find.byKey(const Key('session-active-project-session')),
-        matching: find.text('overseer-mobile'),
-      ),
-    );
-    expect(sessionProjectKey.style?.fontFamily, AppTypography.fontFamily);
     final decoration = _statusEdgeDecoration(
       tester,
       const Key('project-status-overseer-mobile'),
@@ -881,11 +929,7 @@ void main() {
       tester
           .getTopLeft(find.byKey(const Key('project-status-overseer-mobile')))
           .dx,
-      tester
-          .getTopLeft(
-            find.byKey(const Key('session-status-active-project-session')),
-          )
-          .dx,
+      sessionEdgeX,
     );
 
     sessionRepository.emit([
@@ -945,7 +989,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('1 active'), findsOneWidget);
       final sessionStatusContainer = find.descendant(
         of: find.byKey(const Key('session-status-stale-running')),
         matching: find.byType(Container),
@@ -955,6 +998,8 @@ void main() {
               as BoxDecoration;
       expect(sessionDecoration.color, SidebarStatusEdgeStyle.running.color);
       expect(sessionDecoration.boxShadow, isNotNull);
+      await _openTab(tester, 'projects');
+      expect(find.text('1 active'), findsOneWidget);
 
       final container = ProviderScope.containerOf(
         tester.element(find.byType(PeonHomePage)),
@@ -971,6 +1016,7 @@ void main() {
       );
       expect(projectDecoration.color, SidebarStatusEdgeStyle.idle.color);
       expect(projectDecoration.boxShadow, isNull);
+      await _openTab(tester, 'sessions');
       sessionDecoration =
           tester.widget<Container>(sessionStatusContainer).decoration!
               as BoxDecoration;
@@ -1005,6 +1051,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openTab(tester, 'projects');
 
     expect(find.text('3 active'), findsNothing);
     final decoration = _statusEdgeDecoration(
@@ -1040,6 +1087,8 @@ void main() {
         child: MaterialApp(theme: AppTheme.dark, home: _testPeonHomePage()),
       ),
     );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('peon-tab-projects')));
     await tester.pump();
     await tester.pump();
 
@@ -1101,8 +1150,6 @@ void main() {
         child: MaterialApp(theme: AppTheme.dark, home: _testPeonHomePage()),
       ),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('PROJECTS'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byKey(const Key('session-menu'), skipOffstage: false),
@@ -1207,8 +1254,6 @@ void main() {
         child: MaterialApp(theme: AppTheme.dark, home: _testPeonHomePage()),
       ),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('PROJECTS'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byKey(const Key('session-wide-menu'), skipOffstage: false),

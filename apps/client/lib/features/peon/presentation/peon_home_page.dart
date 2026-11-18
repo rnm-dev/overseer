@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,8 @@ import '../../projects/application/projects_controller.dart';
 import '../../projects/domain/project_models.dart';
 import '../../sessions/application/sessions_controller.dart';
 import '../../sessions/domain/session_models.dart';
+import '../../signoffs/signoff_list.dart';
+import '../../signoffs/signoff_repository.dart';
 import '../../themes/app_theme_package.dart';
 import 'peon_settings_page.dart';
 import '../../../shared/design/colors.dart';
@@ -25,7 +28,7 @@ import '../../../shared/widgets/loading_shimmer.dart';
 import '../../../shared/widgets/sidebar_status_edge.dart';
 import '../../../shared/widgets/status_dot.dart';
 
-enum _PeonTab { work, stats, settings }
+enum _PeonTab { sessions, projects, signoffs, stats, settings }
 
 /// Windows opts into fluid rows at the composition root.
 final peonHomeMaxWidthProvider = Provider<double>((ref) => 760);
@@ -86,7 +89,7 @@ class PeonHomePage extends ConsumerStatefulWidget {
 
 class _PeonHomePageState extends ConsumerState<PeonHomePage> {
   late final FleetLiveService? _live;
-  _PeonTab _tab = _PeonTab.work;
+  _PeonTab _tab = _PeonTab.sessions;
 
   @override
   void initState() {
@@ -99,10 +102,30 @@ class _PeonHomePageState extends ConsumerState<PeonHomePage> {
         location: PresenceLocation.peon(peonId: widget.peon.id),
       );
     });
+    // Overseer does not push sign-off changes, so the Sign-offs badge is kept
+    // current the way the web keeps its own: every 20 seconds while the app
+    // is in front, and at once when the operator comes back to it.
+    _signoffPoll = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _refreshSignoffs(),
+    );
+    _lifecycle = AppLifecycleListener(onResume: _refreshSignoffs);
+  }
+
+  Timer? _signoffPoll;
+  AppLifecycleListener? _lifecycle;
+
+  void _refreshSignoffs() {
+    if (!mounted) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    ref.invalidate(workspaceSignoffsProvider(widget.workspace.id));
   }
 
   @override
   void dispose() {
+    _signoffPoll?.cancel();
+    _lifecycle?.dispose();
     _live?.setPresence(
       workspaceId: widget.workspace.id,
       location: const PresenceLocation.workspace(),
@@ -113,99 +136,134 @@ class _PeonHomePageState extends ConsumerState<PeonHomePage> {
   @override
   Widget build(BuildContext context) {
     final maxContentWidth = ref.watch(peonHomeMaxWidthProvider);
+    final signoffsAwaiting =
+        ref
+            .watch(workspaceSignoffsProvider(widget.workspace.id))
+            .value
+            ?.signoffs
+            .where((row) => row.awaitingViewer)
+            .length ??
+        0;
+    // Unread sessions badge the Sessions tab, as on the web.
+    final unreadSessions =
+        ref
+            .watch(
+              sessionsControllerProvider(
+                SessionsScope(
+                  workspaceId: widget.workspace.id,
+                  peonId: widget.peon.id,
+                ),
+              ),
+            )
+            .value
+            ?.sessions
+            .where((session) => session.attentionUnread)
+            .length ??
+        0;
+    final isOwner =
+        widget.workspace.role == null || widget.workspace.role == 'owner';
+    // The web Peon menu: Sessions, Projects, Sign-offs, Stats, Settings.
+    // Stats and Settings stay owner-only, as on the web.
+    final tabs = [
+      _PeonTab.sessions,
+      _PeonTab.projects,
+      _PeonTab.signoffs,
+      if (isOwner) _PeonTab.stats,
+      if (isOwner) _PeonTab.settings,
+    ];
+    final tab = tabs.contains(_tab) ? _tab : tabs.first;
     return Scaffold(
       key: const Key('peon-home-page'),
+      bottomNavigationBar: _PeonTabBar(
+        tabs: tabs,
+        selected: tab,
+        signoffsAwaiting: signoffsAwaiting,
+        unreadSessions: unreadSessions,
+        onSelected: (value) => setState(() => _tab = value),
+      ),
       body: SafeArea(
         top: false,
-        bottom: _tab != _PeonTab.work,
+        bottom: false,
         child: Column(
           children: [
-            _PeonHeader(
-              peon: widget.peon,
-              selected: _tab,
-              showStats:
-                  widget.workspace.role == null ||
-                  widget.workspace.role == 'owner',
-              showSettings:
-                  widget.workspace.role == null ||
-                  widget.workspace.role == 'owner',
-              onSelected: (tab) => setState(() => _tab = tab),
-            ),
+            _PeonHeader(peon: widget.peon),
             Expanded(
-              child: _tab == _PeonTab.settings
+              child: tab == _PeonTab.signoffs
+                  ? SignoffListView(workspaceId: widget.workspace.id)
+                  : tab == _PeonTab.settings
                   ? PeonSettingsPage(
                       workspace: widget.workspace,
                       peon: widget.peon,
                     )
-                  : _tab == _PeonTab.stats
+                  : tab == _PeonTab.stats
                   ? AiStatsPage(
                       workspaceId: widget.workspace.id,
                       peonId: widget.peon.id,
                       online: widget.peon.online,
                     )
                   : CustomScrollView(
+                      key: ValueKey(tab),
                       slivers: [
-                        _ProjectsSection(
-                          workspaceId: widget.workspace.id,
-                          peonId: widget.peon.id,
-                          online: widget.peon.online,
-                          canCreate: true,
-                          isOwner:
-                              widget.workspace.role == null ||
-                              widget.workspace.role == 'owner',
-                          onOpenProject: widget.onOpenProject,
-                          onNewProject: widget.onNewProject,
-                        ),
-                        SliverMainAxisGroup(
-                          slivers: [
-                            AppPinnedSectionHeader(
-                              child: _SectionHeader(
-                                title: 'Sessions',
-                                actionLabel: 'New session',
-                                onPressed: widget.onNewSession == null
-                                    ? null
-                                    : () => widget.onNewSession!(
-                                        context,
-                                        workspaceId: widget.workspace.id,
-                                        peonId: widget.peon.id,
-                                      ),
-                              ),
-                            ),
-                            SliverLayoutBuilder(
-                              builder: (context, constraints) {
-                                final horizontalInset = math.max(
-                                  0.0,
-                                  (constraints.crossAxisExtent -
-                                          maxContentWidth) /
-                                      2,
-                                );
-                                return SliverPadding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: horizontalInset,
-                                  ),
-                                  sliver:
-                                      widget.sessionListBuilder?.call(
-                                        context,
-                                        workspaceId: widget.workspace.id,
-                                        peonId: widget.peon.id,
-                                      ) ??
-                                      const _SessionListFallback(),
-                                );
-                              },
-                            ),
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                key: const Key('peon-screen-padding'),
-                                padding: EdgeInsets.only(
-                                  bottom:
-                                      32 +
-                                      MediaQuery.viewPaddingOf(context).bottom,
+                        if (tab == _PeonTab.projects) ...[
+                          _ProjectsSection(
+                            workspaceId: widget.workspace.id,
+                            peonId: widget.peon.id,
+                            online: widget.peon.online,
+                            canCreate: true,
+                            isOwner: isOwner,
+                            onOpenProject: widget.onOpenProject,
+                            onNewProject: widget.onNewProject,
+                          ),
+                          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                        ],
+                        if (tab == _PeonTab.sessions)
+                          SliverMainAxisGroup(
+                            slivers: [
+                              AppPinnedSectionHeader(
+                                child: _SectionHeader(
+                                  title: 'Sessions',
+                                  actionLabel: 'New session',
+                                  onPressed: widget.onNewSession == null
+                                      ? null
+                                      : () => widget.onNewSession!(
+                                          context,
+                                          workspaceId: widget.workspace.id,
+                                          peonId: widget.peon.id,
+                                        ),
                                 ),
-                                child: const SizedBox.shrink(),
                               ),
-                            ),
-                          ],
-                        ),
+                              SliverLayoutBuilder(
+                                builder: (context, constraints) {
+                                  final horizontalInset = math.max(
+                                    0.0,
+                                    (constraints.crossAxisExtent -
+                                            maxContentWidth) /
+                                        2,
+                                  );
+                                  return SliverPadding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: horizontalInset,
+                                    ),
+                                    sliver:
+                                        widget.sessionListBuilder?.call(
+                                          context,
+                                          workspaceId: widget.workspace.id,
+                                          peonId: widget.peon.id,
+                                        ) ??
+                                        const _SessionListFallback(),
+                                  );
+                                },
+                              ),
+                              // The bottom tab bar takes the safe area.
+                              const SliverToBoxAdapter(
+                                child: Padding(
+                                  key: Key('peon-screen-padding'),
+                                  padding: EdgeInsets.only(bottom: 32),
+                                  child: SizedBox.shrink(),
+                                ),
+                              ),
+                            ],
+                          ),
                       ],
                     ),
             ),
@@ -754,19 +812,9 @@ class _ProjectsNotice extends StatelessWidget {
 }
 
 class _PeonHeader extends StatelessWidget {
-  const _PeonHeader({
-    required this.peon,
-    required this.selected,
-    required this.showStats,
-    required this.showSettings,
-    required this.onSelected,
-  });
+  const _PeonHeader({required this.peon});
 
   final Peon peon;
-  final _PeonTab selected;
-  final bool showStats;
-  final bool showSettings;
-  final ValueChanged<_PeonTab> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -797,78 +845,109 @@ class _PeonHeader extends StatelessWidget {
           ),
         ],
       ),
-      right: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _HeaderTab(
-            icon: LucideIcons.pickaxe,
-            label: 'Work',
-            selected: selected == _PeonTab.work,
-            onTap: () => onSelected(_PeonTab.work),
-          ),
-          if (showStats)
-            _HeaderTab(
-              icon: LucideIcons.chartNoAxesColumnIncreasing,
-              label: 'Stats',
-              selected: selected == _PeonTab.stats,
-              onTap: () => onSelected(_PeonTab.stats),
-            ),
-          if (showSettings)
-            _HeaderTab(
-              icon: LucideIcons.settings,
-              label: 'Settings',
-              selected: selected == _PeonTab.settings,
-              onTap: () => onSelected(_PeonTab.settings),
-            ),
-        ],
-      ),
     );
   }
 }
 
-class _HeaderTab extends StatelessWidget {
-  const _HeaderTab({
-    required this.icon,
-    required this.label,
-    this.selected = false,
-    this.onTap,
+/// The Peon page's bottom tab bar, the web Peon menu.
+class _PeonTabBar extends StatelessWidget {
+  const _PeonTabBar({
+    required this.tabs,
+    required this.selected,
+    required this.signoffsAwaiting,
+    required this.unreadSessions,
+    required this.onSelected,
   });
 
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
+  final List<_PeonTab> tabs;
+  final _PeonTab selected;
+  final int signoffsAwaiting;
+  final int unreadSessions;
+  final ValueChanged<_PeonTab> onSelected;
+
+  static (IconData, String) describe(_PeonTab tab) => switch (tab) {
+    _PeonTab.sessions => (LucideIcons.messagesSquare, 'Sessions'),
+    _PeonTab.projects => (LucideIcons.folderGit2, 'Projects'),
+    _PeonTab.signoffs => (LucideIcons.clipboardCheck, 'Sign-offs'),
+    _PeonTab.stats => (LucideIcons.chartNoAxesColumnIncreasing, 'Stats'),
+    _PeonTab.settings => (LucideIcons.settings, 'Settings'),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      label: label,
-      selected: selected,
-      button: true,
-      child: InkWell(
-        key: Key('peon-tab-${label.toLowerCase()}'),
-        onTap: onTap,
-        borderRadius: const BorderRadius.all(Radius.circular(8)),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return DecoratedBox(
+      key: const Key('peon-tabbar'),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        border: Border(
+          top: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
         child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Center(
-            child: Container(
-              key: Key('peon-tab-${label.toLowerCase()}-surface'),
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: selected ? colors.primaryContainer : Colors.transparent,
-                borderRadius: const BorderRadius.all(Radius.circular(8)),
-              ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: selected ? colors.primary : colors.onSurfaceVariant,
+          height: 56,
+          child: Row(
+            children: [
+              for (final tab in tabs)
+                Expanded(child: _item(context, tab, colors)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(BuildContext context, _PeonTab tab, ColorScheme colors) {
+    final (icon, label) = describe(tab);
+    final active = tab == selected;
+    final badge = switch (tab) {
+      _PeonTab.signoffs => signoffsAwaiting,
+      _PeonTab.sessions => unreadSessions,
+      _ => 0,
+    };
+    final color = active ? colors.primary : colors.onSurfaceVariant;
+    return Semantics(
+      label: badge > 0
+          ? '$label — $badge ${tab == _PeonTab.sessions ? 'unread' : 'waiting on you'}'
+          : label,
+      selected: active,
+      button: true,
+      excludeSemantics: true,
+      child: InkWell(
+        key: Key('peon-tab-${tab.name}'),
+        onTap: () => onSelected(tab),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Badge(
+              isLabelVisible: badge > 0,
+              label: Text(badge > 9 ? '9+' : '$badge'),
+              child: Container(
+                key: Key('peon-tab-${tab.name}-surface'),
+                width: 48,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: active ? colors.primaryContainer : Colors.transparent,
+                  borderRadius: const BorderRadius.all(Radius.circular(14)),
+                ),
+                child: Icon(icon, size: 18, color: color),
               ),
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: color,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ],
         ),
       ),
     );
