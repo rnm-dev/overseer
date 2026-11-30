@@ -43,6 +43,8 @@ const PROBLEM_LABELS: Record<string, "proj.tasks.problem.UNKNOWN_STATUS" | "proj
   INVALID_FILE: "proj.tasks.problem.INVALID_FILE",
 };
 
+const DONE_STATUS = /^(done|closed|resolved|released|completed?|archived?)$/i;
+
 export function tasksByStatus(board: ProjectTaskBoard): Map<string, ProjectTask[]> {
   const columns = new Map<string, ProjectTask[]>(board.statuses.map((status) => [status, []]));
   for (const task of board.tasks) columns.get(task.status)?.push(task);
@@ -141,8 +143,9 @@ function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
         // No box around the board: each column is its own glass panel.
         <div className="-mx-1 overflow-x-auto px-1 pb-2">
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${data!.statuses.length}, minmax(15rem, 1fr))` }}>
-            {[...columns].map(([status, tasks], index) => {
-              const last = index === data!.statuses.length - 1;
+            {[...columns].map(([status, tasks]) => {
+              // Muted only when the status means finished, not merely because it is last.
+              const last = DONE_STATUS.test(status);
               return (
                 <section key={status} aria-label={status} className="glass-panel flex min-h-[60vh] flex-col rounded-xl">
                   <header className="flex items-center gap-2 px-3.5 pb-2 pt-3">

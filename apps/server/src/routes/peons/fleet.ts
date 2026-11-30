@@ -5,7 +5,7 @@ import { callPeon, connOfRecord, normalizePeonUrl, PROTOCOL } from "../../infras
 import { clampRecentSessionsLimit, getSessionCatalogStates, listOperatorRecentSessions, listSessions } from "../../modules/sessions/index.js";
 import { bindPeon, deRecruitPeon, mintCredential, revokeCredential } from "../../modules/fleet/index.js";
 import { ownerOnly, withWorkspace } from "../requestContext.js";
-import { canAccessPeon, listMemberAccess } from "../../modules/access/index.js";
+import { canAccessPeon, listAdministeredPeonIds, listMemberAccess } from "../../modules/access/index.js";
 import { sessionAttentionStates } from "../../modules/sessions/index.js";
 
 function enrollmentFallback(status: number, code: string): string {
@@ -100,7 +100,7 @@ export function registerFleetRoutes(router: express.Router): void {
     const visible = ctx.role === "owner" ? records : (await Promise.all(records.map(async (record) => await canAccessPeon(ctx.workspaceId, ctx.userId, ctx.role, record.peonId) ? record : null))).filter((record): record is PeonRecord => !!record);
     // `administrator` marks the Peons the caller administers (never the owner's,
     // whose authority is the workspace role).
-    const administered = new Set(ctx.role === "owner" ? [] : (await listMemberAccess(ctx.workspaceId, ctx.userId)).administratorPeonIds);
+    const administered = new Set(ctx.role === "owner" ? [] : await listAdministeredPeonIds(ctx.workspaceId, ctx.userId));
     const view = (record: PeonRecord) => ({ ...toView(record), administrator: administered.has(record.peonId) });
     // Opt-in projection: without it the response shape and cost are unchanged.
     if (req.query.includeRecentSessions !== "mine") return res.json({ peons: visible.map(view) });

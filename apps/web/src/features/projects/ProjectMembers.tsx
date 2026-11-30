@@ -19,6 +19,7 @@ interface Member {
   role: "owner" | "member";
   access: boolean;
   administrator: boolean;
+  peonAdministrator?: boolean;
   hasPassword: boolean;
 }
 
@@ -58,7 +59,7 @@ export function ProjectMembers() {
     setError(null);
     try {
       await api(`/workspaces/${wsId}/peons/${encodeURIComponent(peon.peonId)}/projects/${encodeURIComponent(key)}/members/${encodeURIComponent(member.userId)}`, { ...json({ access: enabled }), method: "PUT" });
-      setMembers((value) => value?.map((item) => item.userId === member.userId ? { ...item, access: enabled || item.administrator } : item) ?? value);
+      setMembers((value) => value?.map((item) => item.userId === member.userId ? { ...item, access: enabled || item.administrator || !!item.peonAdministrator } : item) ?? value);
       setSaved(member.userId);
       window.setTimeout(() => setSaved((value) => value === member.userId ? null : value), 1400);
     } catch (err) {
@@ -86,14 +87,14 @@ export function ProjectMembers() {
               return <li key={member.userId} className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover-wash">
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar src={member.avatarUrl} label={member.githubLogin || member.email} size="lg" className="border-edge-strong" />
-                  <div className="min-w-0"><p className="truncate font-display text-sm font-semibold text-ink">{member.githubLogin ? `@${member.githubLogin}` : member.email}</p>{member.githubLogin && <p className="truncate font-mono text-[0.68rem] text-ink-faint">{member.email}</p>}{member.administrator && <p className="font-mono text-[0.68rem] text-accent">{t("proj.members.administrator")}</p>}</div>
+                  <div className="min-w-0"><p className="truncate font-display text-sm font-semibold text-ink">{member.githubLogin ? `@${member.githubLogin}` : member.email}</p>{member.githubLogin && <p className="truncate font-mono text-[0.68rem] text-ink-faint">{member.email}</p>}{member.administrator && <p className="font-mono text-[0.68rem] text-accent">{t("proj.members.administrator")}</p>}{member.peonAdministrator && !member.administrator && <p className="font-mono text-[0.68rem] text-accent">{t("members.level.admin")}</p>}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                 {member.hasPassword && member.email !== user?.email && <MemberPasswordReset endpoint={`/workspaces/${wsId}/peons/${encodeURIComponent(peon.peonId)}/projects/${encodeURIComponent(key)}/members/${encodeURIComponent(member.userId)}/password-reset`} name={member.githubLogin || member.email} onError={setError} />}
                 <label className="flex cursor-pointer items-center gap-2.5">
                   {saved === member.userId && <Badge tone="green"><Check size={11} aria-hidden />{t("peon.settings.saved")}</Badge>}
                   <span className="font-display text-xs text-ink-muted">{checked ? t("proj.members.canAccess") : t("proj.members.noAccess")}</span>
-                  <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" disabled={member.administrator || busy === member.userId} checked={checked} onChange={(event) => void setProjectAccess(member, event.target.checked)} />
+                  <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" disabled={member.administrator || member.peonAdministrator || busy === member.userId} checked={checked} onChange={(event) => void setProjectAccess(member, event.target.checked)} />
                 </label>
                 </div>
               </li>;

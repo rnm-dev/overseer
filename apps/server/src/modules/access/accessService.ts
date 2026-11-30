@@ -88,6 +88,14 @@ export async function isPeonAdministrator(workspaceId: string, userId: string, r
   return rows.length > 0;
 }
 
+export async function listAdministeredPeonIds(workspaceId: string, userId: string): Promise<string[]> {
+  const { rows } = await query<{ peon_id: string }>(
+    `SELECT peon_id FROM workspace_peon_administrators WHERE workspace_id = $1 AND user_id = $2`,
+    [workspaceId, userId],
+  );
+  return rows.map((row) => row.peon_id);
+}
+
 export async function canAccessPeon(workspaceId: string, userId: string, role: Role, peonId: string): Promise<boolean> {
   if (role === "owner") return true;
   const { rows } = await query(

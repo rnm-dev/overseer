@@ -309,6 +309,7 @@ export function registerProjectRoutes(router: express.Router): void {
       ...member,
       access: byUser.get(member.userId)?.access ?? member.role === "owner",
       administrator: byUser.get(member.userId)?.administrator ?? false,
+      peonAdministrator: byUser.get(member.userId)?.peonAdministrator ?? false,
     })) });
   }));
   // A project administrator may reset the password of a regular member; the

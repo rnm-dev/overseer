@@ -74,7 +74,10 @@ function named(viewer: Viewer, assigneeIds: readonly string[]): boolean {
 // project is the owners' and the Peon administrators'.
 export async function viewerMayDecide(viewer: Viewer, peonId: string, summary: PeonSignoffSummary): Promise<boolean> {
   if (summary.orphaned) return false;
-  if (summary.assigneeIds.length > 0) return named(viewer, summary.assigneeIds) || viewer.role === "owner";
+  if (summary.assigneeIds.length > 0) {
+    return named(viewer, summary.assigneeIds) || viewer.role === "owner"
+      || isPeonAdministrator(viewer.workspaceId, viewer.userId, viewer.role, peonId);
+  }
   if (viewer.role === "owner") return true;
   if (!summary.projectKey) return isPeonAdministrator(viewer.workspaceId, viewer.userId, viewer.role, peonId);
   // Administrator grants are keyed by the project's id when it has one.

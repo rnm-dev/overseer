@@ -105,6 +105,11 @@ export async function updateMemberRole(workspaceId: string, userId: string, role
       if ((owners.rows[0]?.count ?? 0) <= 1) return "last_owner";
     }
     await tx.query(`UPDATE workspace_members SET role = $3 WHERE workspace_id = $1 AND user_id = $2`, [workspaceId, userId, role]);
+    // An owner needs no Peon administration, and a grant left behind would come
+    // back silently on a later demotion.
+    if (role === "owner") {
+      await tx.query(`DELETE FROM workspace_peon_administrators WHERE workspace_id = $1 AND user_id = $2`, [workspaceId, userId]);
+    }
     return "updated";
   });
 }

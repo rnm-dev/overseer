@@ -116,7 +116,7 @@ export function MemberAccess() {
   const [projectTotals, setProjectTotals] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    if (!data) return;
+    if (!data || data.member.role === "owner") return;
     let alive = true;
     void Promise.all(data.peons.map(async (peon) => [peon.peonId, (await loadProjects(workspaceId, peon.peonId)).length] as const))
       .then((entries) => alive && setProjectTotals(Object.fromEntries(entries)));
@@ -217,6 +217,7 @@ export function MemberPeonAccess() {
     { label: peon ? peonName(peon) : "…" },
   ];
   if (data && !peon) return <PageShell crumbs={crumbs}><Loading error={t("members.peonNotFound")} /></PageShell>;
+  if (data?.member.role === "owner") return <PageShell crumbs={crumbs}><p className="font-body text-sm text-ink-muted">{t("members.ownerUnrestricted")}</p></PageShell>;
 
   const isChosen = (project: Project) => chosen.some((item) => project.projectId ? item.projectId === project.projectId : item.key === project.key);
   const toggle = (targets: Project[], on: boolean) => setChosen((current) => {
