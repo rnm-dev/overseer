@@ -658,6 +658,8 @@ export const en = {
   "members.resourceAccess": "Peon & project access",
   "members.resourceAccessHint": "Choose which peons this member can open, then select the projects visible on each peon.",
   "members.peonAccess": "peon access",
+  "members.peonAdministrator": "Peon administrator",
+  "members.peonAdministratorHint": "Every project on this peon, including new ones, and their members. Not the peon's own settings, base prompt, updates or logins.",
   "members.saveAccess": "Save access",
   "members.noPeons": "No peons are connected to this workspace.",
   "members.accessLoadFailed": "couldn’t load member access",

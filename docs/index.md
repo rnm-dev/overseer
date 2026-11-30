@@ -140,7 +140,7 @@ repository — that content lives here.
   create, settings, documentation, quick links, update and delete.
 - [Peon resource usage](peon-resource-usage.md) — bounded CPU, memory and disk snapshots plus demand-scoped live monitoring.
 - [project administration](project-administration.md) — creation by members,
-  project administrators and scoped member access.
+  project and Peon administrators, and scoped member access.
 - [live directory updates](project-directory-watch.md) — demand-driven Peon filesystem watches relayed over the workspace WebSocket.
 - [showing a file](file-viewing.md) — one `FileSource`, one renderer, and one
   authenticated byte plane over mesh.

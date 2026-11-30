@@ -71,6 +71,7 @@ interface Client {
   role: Role | null;
   allowedPeons: Set<string> | null;
   allowedProjects: Map<string, Set<string>> | null;
+  administeredPeons?: Set<string>;
   live: boolean;
   alive: boolean;
   closed: boolean;

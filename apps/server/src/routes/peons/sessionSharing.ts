@@ -12,14 +12,14 @@ import {
 import { getIndexedSession } from "../../modules/sessions/index.js";
 import { listHeartbeatPresence, type StoredPresence } from "../../modules/presence/index.js";
 import type { SessionParticipantView } from "../../modules/sessions/index.js";
-import { withWorkspacePeon, type WorkspacePeonContext } from "../requestContext.js";
+import { unrestrictedOnPeon, withWorkspacePeon, type WorkspacePeonContext } from "../requestContext.js";
 
 async function isSessionManager(ctx: WorkspacePeonContext, sessionId: string, res: express.Response): Promise<boolean> {
   if (ctx.participant) {
     res.status(403).json({ error: "participant management is not allowed", code: "FORBIDDEN" });
     return false;
   }
-  if (ctx.role === "owner") return true;
+  if (unrestrictedOnPeon(ctx)) return true;
   const indexed = await getIndexedSession(ctx.record.peonId, sessionId);
   if (indexed?.author && indexed.author.toLowerCase() === ctx.operator.email.toLowerCase()) return true;
   res.status(403).json({ error: "session manager access required", code: "FORBIDDEN" });

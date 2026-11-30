@@ -32,6 +32,7 @@ interface Invite {
 interface ResourceAccess {
   peonIds: string[];
   projects: { peonId: string; projectKey: string; projectId?: string | null }[];
+  administratorPeonIds?: string[];
 }
 
 interface AccessPeon {
@@ -188,7 +189,18 @@ export function Members() {
     setAccess((current) => current ? {
       peonIds: enabled ? [...new Set([...current.peonIds, peonId])] : current.peonIds.filter((id) => id !== peonId),
       projects: enabled ? current.projects : current.projects.filter((item) => item.peonId !== peonId),
+      administratorPeonIds: enabled ? current.administratorPeonIds : current.administratorPeonIds?.filter((id) => id !== peonId),
     } : current);
+  }
+
+  // A Peon administrator reaches every project on that Peon, so the
+  // per-project checkboxes give way to a note while the grant is on.
+  function toggleAdministrator(peonId: string, enabled: boolean) {
+    setAccess((current) => {
+      if (!current) return current;
+      const others = (current.administratorPeonIds ?? []).filter((id) => id !== peonId);
+      return { ...current, administratorPeonIds: enabled ? [...others, peonId] : others };
+    });
   }
 
   function toggleProject(peonId: string, projectKey: string, projectId: string | null | undefined, enabled: boolean) {
@@ -197,7 +209,7 @@ export function Members() {
       const projects = enabled
         ? [...current.projects.filter((item) => item.peonId !== peonId || (projectId ? item.projectId !== projectId : item.projectKey !== projectKey)), { peonId, projectKey, projectId: projectId ?? null }]
         : current.projects.filter((item) => item.peonId !== peonId || (projectId ? item.projectId !== projectId : item.projectKey !== projectKey));
-      return { peonIds: enabled ? [...new Set([...current.peonIds, peonId])] : current.peonIds, projects };
+      return { ...current, peonIds: enabled ? [...new Set([...current.peonIds, peonId])] : current.peonIds, projects };
     });
   }
 
@@ -285,6 +297,7 @@ export function Members() {
                       {accessBusy && !access ? <div className="loading-spinner" /> : access && <div className="space-y-3">
                         {accessPeons.length === 0 ? <p className="font-mono text-xs text-ink-faint">{t("members.noPeons")}</p> : accessPeons.map((peon) => {
                           const peonEnabled = access.peonIds.includes(peon.peonId);
+                          const peonAdministrator = access.administratorPeonIds?.includes(peon.peonId) ?? false;
                           return <div key={peon.peonId} className="surface surface--subtle">
                             <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
                               <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={peonEnabled} onChange={(event) => togglePeon(peon.peonId, event.target.checked)} />
@@ -292,7 +305,11 @@ export function Members() {
                               <span className="font-display text-sm font-semibold text-ink">{peon.name || peon.peonId}</span>
                               <span className="ml-auto font-mono text-[0.65rem] text-ink-faint">{t("members.peonAccess")}</span>
                             </label>
-                            {peonEnabled && <div className="border-t border-edge px-4 py-3">
+                            {peonEnabled && <label className="flex cursor-pointer items-start gap-3 border-t border-edge px-4 py-3">
+                              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" checked={peonAdministrator} onChange={(event) => toggleAdministrator(peon.peonId, event.target.checked)} />
+                              <span><span className="block font-display text-xs font-semibold text-ink">{t("members.peonAdministrator")}</span><span className="mt-0.5 block font-mono text-[0.65rem] text-ink-faint">{t("members.peonAdministratorHint")}</span></span>
+                            </label>}
+                            {peonEnabled && !peonAdministrator && <div className="border-t border-edge px-4 py-3">
                               <p className="mb-2 font-display text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("peon.tab.projects")}</p>
                               {peon.projects.length === 0 ? <p className="font-mono text-[0.68rem] text-ink-faint">{t("peon.projects.empty")}</p> : <div className="grid gap-2 sm:grid-cols-2">{peon.projects.map((project) => {
                                 const checked = access.projects.some((item) => item.peonId === peon.peonId && (project.projectId ? item.projectId === project.projectId : item.projectKey === project.key));

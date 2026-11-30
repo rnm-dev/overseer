@@ -13,7 +13,7 @@ import {
   setProjectMemberAccess,
 } from "../../modules/access/index.js";
 import { listMembers, membership } from "../../modules/workspaces/index.js";
-import { ownerOnly, relay, restSegments, withWorkspacePeon } from "../requestContext.js";
+import { ownerOnly, peonAdministratorOnly, relay, restSegments, unrestrictedOnPeon, withWorkspacePeon } from "../requestContext.js";
 import { answerMemberPasswordReset } from "../memberPasswordReset.js";
 import {
   folderBrowseSelector,
@@ -47,7 +47,9 @@ export function registerProjectRoutes(router: express.Router): void {
     }
   };
   // Peon detail page — registry view (no fan-out) + proxied projects/settings.
-  router.get(wp, withWorkspacePeon(async (_req, res, c) => res.json(toView(c.record))));
+  // `administrator` tells the web it may manage every project here; the Peon's
+  // own settings stay owner-only regardless.
+  router.get(wp, withWorkspacePeon(async (_req, res, c) => res.json({ ...toView(c.record), administrator: c.peonAdministrator === true })));
 
   // Edit how the OVERSEER reaches this peon (address + control port). This is
   // overseer-local registry data, not a peon proxy — so it works while the peon is
@@ -106,7 +108,7 @@ export function registerProjectRoutes(router: express.Router): void {
       const project = await getIndexedProject(c.record.peonId, key);
       if (!project) return res.status(404).json({ error: "unknown project", code: "UNKNOWN_PROJECT" });
       projectId = project.projectId;
-    } else if (c.role !== "owner") {
+    } else if (!unrestrictedOnPeon(c)) {
       const detail = await callPeon(connOfRecord(c.record), "GET", proj(key), { actor: c.operator.email });
       if (!detail.ok) return relay(detail, res);
       projectId = detail.json && typeof detail.json === "object" && typeof (detail.json as { projectId?: unknown }).projectId === "string"
@@ -125,7 +127,7 @@ export function registerProjectRoutes(router: express.Router): void {
         const body = result.json as { projects?: unknown[] };
         const visible = Array.isArray(body.projects) ? body.projects.filter((project) => {
           if (!project || typeof project !== "object" || typeof (project as { key?: unknown }).key !== "string") return false;
-          if (c.role === "owner") return true;
+          if (unrestrictedOnPeon(c)) return true;
           const key = (project as { key: string }).key;
           const id = (project as { projectId?: unknown }).projectId;
           return typeof id === "string" ? allowedIds.has(id) : legacyKeys.has(key);
@@ -141,6 +143,8 @@ export function registerProjectRoutes(router: express.Router): void {
   }, { allowWorkspaceMemberWithoutPeonAccess: true }));
   router.post(`${wp}/projects`, withWorkspacePeon(async (req, res, c) => {
     const result = await callPeon(connOfRecord(c.record), "POST", "/projects", { actor: c.operator.email, body: req.body, requestId: req.header("Peon-Request-Id") || undefined });
+    // A Peon administrator is recorded as the creator too, so the project stays
+    // theirs if the Peon-wide grant is later taken away.
     if (result.ok && c.role !== "owner" && result.json && typeof result.json === "object") {
       const created = result.json as { key?: unknown; projectId?: unknown };
       if (typeof created.key !== "string" || typeof created.projectId !== "string") {
@@ -166,7 +170,7 @@ export function registerProjectRoutes(router: express.Router): void {
   // but make the one authenticated Fleet HTTP request directly to the Peon's
   // host-filesystem listing endpoint over authenticated Fleet HTTP.
   router.get(`${wp}/folders`, withWorkspacePeon(async (req, res, c) => {
-    if (!ownerOnly(res, c.role)) return;
+    if (!peonAdministratorOnly(res, c)) return;
     try {
       const selector = folderBrowseSelector(req.query.path, req.query.limit);
       const segments = selector.path === "/"
@@ -257,7 +261,7 @@ export function registerProjectRoutes(router: express.Router): void {
     relay(await callPeon(connOfRecord(c.record), "GET", path, { actor: c.operator.email }), res);
   }));
   router.post(`${wp}/projects/:key/quick-links`, withWorkspaceProject(async (req, res, c) => {
-    if (!ownerOnly(res, c.role)) return;
+    if (!peonAdministratorOnly(res, c)) return;
     const key = String(req.params.key);
     const revision = await revisionedProject(c, key);
     if (!revision?.digest) return relay(revision?.current ?? { status: 404, ok: false, json: { error: "unknown project", code: "UNKNOWN_PROJECT" } }, res);
@@ -266,7 +270,7 @@ export function registerProjectRoutes(router: express.Router): void {
     relay(result, res);
   }));
   router.patch(`${wp}/projects/:key/quick-links/:linkId`, withWorkspaceProject(async (req, res, c) => {
-    if (!ownerOnly(res, c.role)) return;
+    if (!peonAdministratorOnly(res, c)) return;
     const key = String(req.params.key);
     const revision = await revisionedProject(c, key);
     if (!revision?.digest) return relay(revision?.current ?? { status: 404, ok: false, json: { error: "unknown project", code: "UNKNOWN_PROJECT" } }, res);
@@ -276,7 +280,7 @@ export function registerProjectRoutes(router: express.Router): void {
     relay(result, res);
   }));
   router.delete(`${wp}/projects/:key/quick-links/:linkId`, withWorkspaceProject(async (req, res, c) => {
-    if (!ownerOnly(res, c.role)) return;
+    if (!peonAdministratorOnly(res, c)) return;
     const key = String(req.params.key);
     const revision = await revisionedProject(c, key);
     if (!revision?.digest) return relay(revision?.current ?? { status: 404, ok: false, json: { error: "unknown project", code: "UNKNOWN_PROJECT" } }, res);
@@ -343,14 +347,14 @@ export function registerProjectRoutes(router: express.Router): void {
     res.json({ ok: true, access: req.body.access });
   }));
   router.patch(`${wp}/projects/:key/settings`, withWorkspaceProject(async (req, res, c) => {
-    if (!ownerOnly(res, c.role)) return;
+    if (!peonAdministratorOnly(res, c)) return;
     const key = String(req.params.key);
     const revision = await revisionedProject(c, key);
     if (!revision?.digest) return relay(revision?.current ?? { status: 404, ok: false, json: { error: "unknown project", code: "UNKNOWN_PROJECT" } }, res);
     relay(await callPeon(connOfRecord(c.record), "PATCH", `${revision.base}/settings`, { actor: c.operator.email, body: req.body, headers: { "Peon-Project-Digest": revision.digest }, requestId: req.header("Peon-Request-Id") || undefined }), res);
   }));
   router.delete(`${wp}/projects/:key`, withWorkspaceProject(async (req, res, c) => {
-    if (!ownerOnly(res, c.role)) return;
+    if (!peonAdministratorOnly(res, c)) return;
     const key = String(req.params.key);
     const revision = await revisionedProject(c, key);
     if (!revision?.digest) return relay(revision?.current ?? { status: 404, ok: false, json: { error: "unknown project", code: "UNKNOWN_PROJECT" } }, res);

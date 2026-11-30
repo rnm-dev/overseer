@@ -85,6 +85,12 @@ export async function deRecruitPeon(workspaceId: string, peonId: string): Promis
        WHERE workspace_id=$1 AND bound_peon_id=$2 AND revoked_at IS NULL`,
       [workspaceId, peonId, Date.now()],
     );
+    // A Peon recruited again under the same id must not inherit who used to
+    // administer it.
+    await tx.query(
+      `DELETE FROM workspace_peon_administrators WHERE workspace_id=$1 AND peon_id=$2`,
+      [workspaceId, peonId],
+    );
     const result = await tx.query(
       `DELETE FROM peons WHERE peon_id=$1 AND workspace_id=$2`,
       [peonId, workspaceId],

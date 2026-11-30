@@ -11,19 +11,19 @@ import { api } from "../../shared/api";
 // "bar" variant for mobile, where the compact top bar has no room.
 export function ProjectTabs({ variant = "bar" }: { variant?: "bar" | "header" }) {
   const t = useT();
-  const { peon, isOwner, base: apiBase } = usePeon();
+  const { peon, managesProjects, base: apiBase } = usePeon();
   const { key = "" } = useParams();
   const base = `/peons/${encodeURIComponent(peon.peonId)}/projects/${encodeURIComponent(key)}`;
-  const [canManageMembers, setCanManageMembers] = useState(isOwner);
+  const [canManageMembers, setCanManageMembers] = useState(managesProjects);
   useEffect(() => {
-    if (isOwner) {
+    if (managesProjects) {
       setCanManageMembers(true);
       return;
     }
     let alive = true;
     api(`${apiBase}/projects/${encodeURIComponent(key)}/members`).then(() => alive && setCanManageMembers(true)).catch(() => alive && setCanManageMembers(false));
     return () => { alive = false; };
-  }, [apiBase, isOwner, key]);
+  }, [apiBase, managesProjects, key]);
   const tabs: RouteTab[] = [
     { to: base, label: t("proj.tab.overview"), icon: LayoutDashboard, end: true },
     { to: `${base}/files`, label: t("proj.tab.files"), icon: FolderOpen },
@@ -31,7 +31,7 @@ export function ProjectTabs({ variant = "bar" }: { variant?: "bar" | "header" })
   ];
   if (supportsArmoryProjectPackages(peon.capabilities)) tabs.push({ to: `${base}/tools`, label: t("proj.tab.tools"), icon: Boxes });
   if (canManageMembers) tabs.push({ to: `${base}/members`, label: t("proj.tab.members"), icon: Users });
-  if (isOwner) tabs.push({ to: `${base}/settings`, label: t("proj.tab.settings"), icon: Settings });
+  if (managesProjects) tabs.push({ to: `${base}/settings`, label: t("proj.tab.settings"), icon: Settings });
 
   return variant === "header"
     ? <RouteTabs ariaLabel={t("proj.tabs")} tabs={tabs} variant="header" />

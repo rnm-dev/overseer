@@ -8,7 +8,7 @@ import {
   canAccessIndexedSessionNow,
   canAccessProject,
 } from "../../modules/access/index.js";
-import { ownerOnly, relay, withWorkspacePeon } from "../requestContext.js";
+import { ownerOnly, relay, unrestrictedOnPeon, withWorkspacePeon } from "../requestContext.js";
 import { PreviewsDisabledError, mintWebPreview } from "../webPreview.js";
 import { runIdempotentFollowup, validCommandId } from "../../modules/sessions/index.js";
 import {
@@ -74,7 +74,7 @@ export function registerSessionRoutes(router: express.Router): void {
   const withWorkspaceSession = (
     handler: Parameters<typeof withWorkspacePeon>[0],
   ) => withWorkspacePeon(async (req, res, c) => {
-    if (!c.participant && c.role !== "owner") {
+    if (!c.participant && !unrestrictedOnPeon(c)) {
       const sid = String(req.params.sid);
       const indexed = await getIndexedSession(c.record.peonId, sid);
       let projectKey = indexed?.projectKey ?? null;
@@ -165,7 +165,7 @@ export function registerSessionRoutes(router: express.Router): void {
   }));
   router.get(`${wp}/sessions`, withWorkspacePeon(async (_req, res, c) => {
     const result = await callPeon(connOfRecord(c.record), "GET", "/sessions", { actor: c.operator.email });
-    if (!result.ok || c.role === "owner" || !result.json || typeof result.json !== "object") return relay(result, res);
+    if (!result.ok || unrestrictedOnPeon(c) || !result.json || typeof result.json !== "object") return relay(result, res);
     const access = (await allowedProjects(c.workspaceId, c.userId, c.role, c.record.peonId)) ?? [];
     const allowedIds = new Set(access.flatMap((item) => item.projectId ? [item.projectId] : []));
     const legacyKeys = new Set(access.filter((item) => !item.projectId).map((item) => item.projectKey));
@@ -304,7 +304,7 @@ export function registerSessionRoutes(router: express.Router): void {
       }
       const indexedProject = projectKey ? await getIndexedProject(c.record.peonId, projectKey) : null;
       let projectId: string | null = indexedProject?.projectId ?? null;
-      if (projectKey && !projectId && c.role !== "owner") {
+      if (projectKey && !projectId && !unrestrictedOnPeon(c)) {
         const project = await callPeon(connOfRecord(c.record), "GET", `/projects/${encodeURIComponent(projectKey)}`, { actor: c.operator.email });
         projectId = project.ok && project.json && typeof project.json === "object" && typeof (project.json as { projectId?: unknown }).projectId === "string"
           ? (project.json as { projectId: string }).projectId

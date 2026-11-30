@@ -17,6 +17,8 @@ export interface PeonView {
   connectionPinned: boolean;
   baseUrl: string | null;
   online: boolean;
+  // The caller administers this Peon: every project, not its settings.
+  administrator?: boolean;
   controlConnected?: boolean;
   controlConnectedAt?: number | null;
   protocol: number | null;
@@ -32,6 +34,8 @@ export interface PeonContext {
   base: string; // `/workspaces/${wsId}/peons/${peonId}`
   reload: () => void;
   isOwner: boolean;
+  // Owner or Peon administrator: manages every project on this Peon.
+  managesProjects: boolean;
   orderedSessionIds: string[];
   sessions?: SessionLite[];
   projects?: ProjectLite[];

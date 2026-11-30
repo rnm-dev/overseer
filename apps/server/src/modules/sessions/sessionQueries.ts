@@ -98,12 +98,14 @@ function sessionAccessJoin(user: string, workspace: string): string {
     LEFT JOIN workspace_member_project_access ppa
       ON ppa.peon_id=sessions.peon_id AND ppa.user_id=${user} AND ppa.workspace_id=${workspace}${projectMatch("ppa")}
     LEFT JOIN workspace_project_administrators admin
-      ON admin.peon_id=sessions.peon_id AND admin.user_id=${user} AND admin.workspace_id=${workspace}${projectMatch("admin")}`;
+      ON admin.peon_id=sessions.peon_id AND admin.user_id=${user} AND admin.workspace_id=${workspace}${projectMatch("admin")}
+    LEFT JOIN workspace_peon_administrators peon_admin
+      ON peon_admin.peon_id=sessions.peon_id AND peon_admin.user_id=${user} AND peon_admin.workspace_id=${workspace}`;
 }
 
 function sessionAccessPredicate(): string {
-  return `(pa.peon_id IS NOT NULL OR admin.peon_id IS NOT NULL)
-    AND (sessions.project_key IS NULL OR sessions.project_key = '' OR ppa.peon_id IS NOT NULL OR admin.peon_id IS NOT NULL)`;
+  return `(peon_admin.peon_id IS NOT NULL OR ((pa.peon_id IS NOT NULL OR admin.peon_id IS NOT NULL)
+    AND (sessions.project_key IS NULL OR sessions.project_key = '' OR ppa.peon_id IS NOT NULL OR admin.peon_id IS NOT NULL)))`;
 }
 
 // Query the index — filter by peon and/or status, newest activity first,

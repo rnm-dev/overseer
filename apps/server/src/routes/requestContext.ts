@@ -10,7 +10,7 @@ import {
   webSessionToken,
 } from "../modules/auth/index.js";
 import { resolveCredential } from "../modules/fleet/index.js";
-import { canAccessIndexedSessionNow, canAccessPeon } from "../modules/access/index.js";
+import { canAccessIndexedSessionNow, canAccessPeon, isPeonAdministrator } from "../modules/access/index.js";
 import {
   authorizeSessionParticipantRequest,
   ensureDirectSessionParticipant,
@@ -143,8 +143,25 @@ export interface WorkspacePeonContext {
   workspaceId: string;
   userId: string;
   role: Role;
+  // Set for a workspace member who administers this Peon
+  // (docs/project-administration.md). Never set for the owner or a participant.
+  peonAdministrator?: boolean;
   participant?: SessionParticipantAuth;
 }
+
+// Every project and session on this Peon, without per-project grants: the
+// owner, or a Peon administrator. Not a licence for the Peon's own settings —
+// those stay behind ownerOnly.
+export const unrestrictedOnPeon = (c: WorkspacePeonContext): boolean =>
+  !c.participant && (c.role === "owner" || c.peonAdministrator === true);
+
+export const peonAdministratorOnly = (res: express.Response, c: WorkspacePeonContext): boolean => {
+  if (!unrestrictedOnPeon(c)) {
+    res.status(403).json({ error: "Peon administrator access required", code: "FORBIDDEN" });
+    return false;
+  }
+  return true;
+};
 
 // Proxy to one peon in the workspace — membership + ownership enforced first.
 export const withWorkspacePeon =
@@ -218,6 +235,7 @@ export const withWorkspacePeon =
       workspaceId,
       userId: user.userId,
       role,
+      peonAdministrator: await isPeonAdministrator(workspaceId, user.userId, role, record.peonId),
     });
   };
 

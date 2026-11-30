@@ -17,7 +17,7 @@ export function ProjectSettings() {
   const t = useT();
   const navigate = useNavigate();
   const { key = "" } = useParams();
-  const { peon, base, isOwner } = usePeon();
+  const { peon, base, managesProjects } = usePeon();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [form, setForm] = useState<ProjectForm | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function ProjectSettings() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOwner) return;
+    if (!managesProjects) return;
     let alive = true;
     setLoadError(null);
     getProjectSettings(base, key)
@@ -40,9 +40,9 @@ export function ProjectSettings() {
       })
       .catch((error) => alive && setLoadError(error instanceof Error ? error.message : t("error.loadFailed")));
     return () => { alive = false; };
-  }, [base, isOwner, key, t]);
+  }, [base, managesProjects, key, t]);
 
-  if (!isOwner) return <Navigate to={projectRoute(peon.peonId, key)} replace />;
+  if (!managesProjects) return <Navigate to={projectRoute(peon.peonId, key)} replace />;
   async function save() {
     if (!peon.online || !form || saving || !form.key.trim() || !form.name.trim() || !form.dir.trim()) return;
     setSaving(true);

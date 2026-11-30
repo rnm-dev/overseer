@@ -1264,4 +1264,20 @@ export const MIGRATIONS: { id: string; statements: string[] }[] = [
       `CREATE INDEX IF NOT EXISTS trigger_source_events_pending_idx ON trigger_source_events (source_row, delivered_as)`,
     ],
   },
+  {
+    // Peon administrators (docs/project-administration.md): every project and
+    // session on one Peon, without the Peon's own infrastructure settings,
+    // which stay with the workspace owner.
+    id: "049_peon_administrators",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS workspace_peon_administrators (
+         workspace_id TEXT NOT NULL,
+         user_id      TEXT NOT NULL,
+         peon_id      TEXT NOT NULL,
+         granted_at   BIGINT NOT NULL,
+         granted_by   TEXT,
+         PRIMARY KEY (workspace_id, user_id, peon_id)
+       )`,
+    ],
+  },
 ];

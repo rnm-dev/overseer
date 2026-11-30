@@ -162,6 +162,7 @@ export function WorkspaceSessions() {
     base: `/workspaces/${workspaceId}/peons/${activePeon.peonId}`,
     reload: reloadActivePeon,
     isOwner,
+    managesProjects: isOwner || activePeon.administrator === true,
     orderedSessionIds: activePeonSessionIds,
     selectedSession: sessions.find((session) => session.peonId === peonId && session.id === sid),
     sessionHref: (nextPeonId, sessionId) => `/workspaces/${encodeURIComponent(workspaceId)}/sessions/${encodeURIComponent(nextPeonId)}/${encodeURIComponent(sessionId)}`,

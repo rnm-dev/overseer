@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import type pg from "pg";
 import { newDb } from "pg-mem";
 import { initDb, query } from "../../infrastructure/db/index.js";
-import { allowedProjectKeys, canAccessIndexedSessionNow, canAccessPeon, canAccessProject, canManageProject, grantProjectAdministrator, listMemberAccess, listProjectMemberAccess, projectAccessQuery, projectMemberCounts, replaceMemberAccess, setProjectMemberAccess } from "./index.js";
-import { eventVisible, projectVisible, type AccessClient } from "./index.js";
+import { allowedProjectKeys, allowedProjects, canAccessIndexedSessionNow, isPeonAdministrator, canAccessPeon, canAccessProject, canManageProject, grantProjectAdministrator, listMemberAccess, listProjectMemberAccess, projectAccessQuery, projectMemberCounts, replaceMemberAccess, setProjectMemberAccess } from "./index.js";
+import { eventVisible, projectVisible, refreshClientAccess, type AccessClient } from "./index.js";
 import { backfillStoredSessionProjectIds, listSessions, resolveSessionProjectIds } from "../sessions/index.js";
 
 test("legacy session keys receive a project ID only when the folded mapping is unambiguous", () => {
@@ -50,7 +50,7 @@ test("regular members only access explicitly granted peons and projects while ow
   assert.equal(await canAccessProject("ws", "member", "member", "p1", "shared"), true);
   assert.equal(await canAccessProject("ws", "member", "member", "p1", "secret"), false);
   assert.deepEqual(await allowedProjectKeys("ws", "member", "member", "p1"), ["shared"]);
-  assert.deepEqual(await listMemberAccess("ws", "member"), { peonIds: ["p1"], projects: [{ peonId: "p1", projectKey: "shared", projectId: null }] });
+  assert.deepEqual(await listMemberAccess("ws", "member"), { peonIds: ["p1"], projects: [{ peonId: "p1", projectKey: "shared", projectId: null }], administratorPeonIds: [] });
   assert.equal(await canAccessPeon("ws", "owner", "owner", "anything"), true);
   assert.equal(await canAccessProject("ws", "owner", "owner", "anything", "anything"), true);
 });
@@ -93,8 +93,8 @@ test("project administrators receive only their project's access and manage its 
   assert.equal(await canAccessProject("ws", "participant", "member", "p1", "mine", "project-mine"), true);
   assert.equal(await canManageProject("ws", "participant", "member", "p1", "mine", "project-mine"), false);
   const members = await listProjectMemberAccess("ws", "p1", "mine", "project-mine");
-  assert.deepEqual(members.find((member) => member.userId === "admin"), { userId: "admin", access: true, administrator: true });
-  assert.deepEqual(members.find((member) => member.userId === "participant"), { userId: "participant", access: true, administrator: false });
+  assert.deepEqual(members.find((member) => member.userId === "admin"), { userId: "admin", access: true, administrator: true, peonAdministrator: false });
+  assert.deepEqual(members.find((member) => member.userId === "participant"), { userId: "participant", access: true, administrator: false, peonAdministrator: false });
   assert.deepEqual(await projectMemberCounts("ws", "p1", [{ key: "mine", projectId: "project-mine" }]), [3]);
 
   await setProjectMemberAccess({ workspaceId: "ws", userId: "participant", peonId: "p1", projectKey: "mine", projectId: "project-mine", enabled: false, grantedBy: "admin" });
@@ -224,4 +224,53 @@ test("member ACLs are applied before session pagination and counting", async () 
   const capped = await listSessions({ workspaceId: "ws", access: { userId: "member" }, perPeonLimit: 1, limit: 200, offset: 0 });
   assert.equal(capped.total, 2);
   assert.deepEqual(capped.sessions.map((session) => session.sessionId), ["allowed-project"]);
+});
+
+test("a Peon administrator reaches every project on that one Peon and nothing beyond it", async () => {
+  const mem = newDb();
+  const adapter = mem.adapters.createPg();
+  await initDb(new adapter.Pool() as unknown as pg.Pool);
+  await query(`INSERT INTO users (id,email,created_at) VALUES ('owner','owner@test',1),('admin','admin@test',1)`);
+  await query(`INSERT INTO workspaces (id,name,slug,created_at) VALUES ('ws','Workspace','workspace',1)`);
+  await query(`INSERT INTO workspace_members (workspace_id,user_id,role,added_at) VALUES ('ws','owner','owner',1),('ws','admin','member',1)`);
+  await query(
+    `INSERT INTO peons (peon_id,credential_id,workspace_id,name,address,control_port,capabilities,token,registered_at,last_seen)
+     VALUES ('p1','c1','ws','One','127.0.0.1',1,'[]','t',1,1),('p2','c2','ws','Two','127.0.0.1',1,'[]','t',1,1)`,
+  );
+  await query(
+    `INSERT INTO sessions (peon_id,session_id,project_key,project_id,last_activity_at,raw,synced_at) VALUES
+      ('p1','in-project','later','project-later',200,'{}',200),
+      ('p1','unscoped',NULL,NULL,100,'{}',100),
+      ('p2','elsewhere','later','project-other',300,'{}',300)`,
+  );
+  await replaceMemberAccess("ws", "admin", { peonIds: [], projects: [], administratorPeonIds: ["p1"] }, "owner");
+
+  assert.equal(await isPeonAdministrator("ws", "admin", "member", "p1"), true);
+  assert.equal(await isPeonAdministrator("ws", "owner", "owner", "p1"), false);
+  assert.equal(await canAccessPeon("ws", "admin", "member", "p1"), true);
+  assert.equal(await canAccessPeon("ws", "admin", "member", "p2"), false);
+  assert.equal(await canAccessProject("ws", "admin", "member", "p1", "later", "project-later"), true);
+  assert.equal(await canManageProject("ws", "admin", "member", "p1", "later", "project-later"), true);
+  assert.equal(await canAccessProject("ws", "admin", "member", "p2", "later", "project-other"), false);
+  assert.equal(await allowedProjects("ws", "admin", "member", "p1"), null);
+  assert.equal(await canAccessIndexedSessionNow("ws", "admin", "p1", "in-project"), true);
+  assert.equal(await canAccessIndexedSessionNow("ws", "admin", "p2", "elsewhere"), false);
+  const listed = await listSessions({ workspaceId: "ws", access: { userId: "admin" }, limit: 10, offset: 0 });
+  assert.deepEqual(listed.sessions.map((session) => session.sessionId), ["in-project", "unscoped"]);
+  assert.deepEqual(await projectMemberCounts("ws", "p1", [{ projectId: "project-later", key: "later" }]), [2]);
+  const members = await listProjectMemberAccess("ws", "p1", "later", "project-later");
+  assert.deepEqual(members.find((row) => row.userId === "admin"), { userId: "admin", access: true, administrator: false, peonAdministrator: true });
+
+  const client: AccessClient = { userId: "admin", workspaceId: "ws", role: null, allowedPeons: null, allowedProjects: null, tails: new Map() };
+  await refreshClientAccess(client);
+  assert.equal(projectVisible(client, "p1", "later", "project-later"), true);
+  assert.equal(projectVisible(client, "p2", "later", "project-other"), false);
+  assert.equal(eventVisible(client, { kind: "configuration", peonId: "p1", payload: {} } as Parameters<typeof eventVisible>[1]), false);
+
+  // Saving without the field (an older client) keeps the grant; an explicit
+  // empty list removes it.
+  await replaceMemberAccess("ws", "admin", { peonIds: ["p1"], projects: [] }, "owner");
+  assert.equal(await isPeonAdministrator("ws", "admin", "member", "p1"), true);
+  await replaceMemberAccess("ws", "admin", { peonIds: ["p1"], projects: [], administratorPeonIds: [] }, "owner");
+  assert.equal(await canAccessProject("ws", "admin", "member", "p1", "later", "project-later"), false);
 });

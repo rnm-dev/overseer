@@ -383,6 +383,7 @@ export function PeonDetail() {
     base,
     reload,
     isOwner,
+    managesProjects: isOwner || displayedPeon.administrator === true,
     orderedSessionIds: ordered.map((session) => session.id),
     sessions: ordered,
     projects: sidebarProjects ?? [],

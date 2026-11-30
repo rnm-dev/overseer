@@ -152,10 +152,14 @@ export function workspacesRouter(): express.Router {
               && (item.projectId === undefined || item.projectId === null || typeof item.projectId === "string");
           })
         : [];
+      const administratorPeonIds: string[] | undefined = Array.isArray(req.body?.administratorPeonIds)
+        ? (req.body.administratorPeonIds as unknown[]).filter((value): value is string => typeof value === "string" && !!value)
+        : undefined;
       const workspacePeons = new Set((await registry.list(ctx.workspaceId)).map((record) => record.peonId));
       const access: MemberAccess = {
         peonIds: [...new Set(peonIds)].filter((id) => workspacePeons.has(id)),
         projects: projects.filter((item) => workspacePeons.has(item.peonId)),
+        ...(administratorPeonIds ? { administratorPeonIds: [...new Set(administratorPeonIds)].filter((id) => workspacePeons.has(id)) } : {}),
       };
       await replaceMemberAccess(ctx.workspaceId, userId, access, ctx.userId);
       res.json({ access });

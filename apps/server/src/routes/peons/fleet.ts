@@ -98,8 +98,12 @@ export function registerFleetRoutes(router: express.Router): void {
   router.get("/workspaces/:wsId/peons", withWorkspace(async (req, res, ctx) => {
     const records = await registry.list(ctx.workspaceId);
     const visible = ctx.role === "owner" ? records : (await Promise.all(records.map(async (record) => await canAccessPeon(ctx.workspaceId, ctx.userId, ctx.role, record.peonId) ? record : null))).filter((record): record is PeonRecord => !!record);
+    // `administrator` marks the Peons the caller administers (never the owner's,
+    // whose authority is the workspace role).
+    const administered = new Set(ctx.role === "owner" ? [] : (await listMemberAccess(ctx.workspaceId, ctx.userId)).administratorPeonIds);
+    const view = (record: PeonRecord) => ({ ...toView(record), administrator: administered.has(record.peonId) });
     // Opt-in projection: without it the response shape and cost are unchanged.
-    if (req.query.includeRecentSessions !== "mine") return res.json({ peons: visible.map(toView) });
+    if (req.query.includeRecentSessions !== "mine") return res.json({ peons: visible.map(view) });
     const recent = await listOperatorRecentSessions({
       workspaceId: ctx.workspaceId,
       userId: ctx.userId,
@@ -107,7 +111,7 @@ export function registerFleetRoutes(router: express.Router): void {
       limit: clampRecentSessionsLimit(req.query.recentSessionsLimit),
       access: ctx.role === "member" ? { userId: ctx.userId } : undefined,
     });
-    res.json({ peons: visible.map((record) => ({ ...toView(record), recentSessions: recent.get(record.peonId) ?? [] })) });
+    res.json({ peons: visible.map((record) => ({ ...view(record), recentSessions: recent.get(record.peonId) ?? [] })) });
   }));
   router.delete(
     "/workspaces/:wsId/peons/:id",

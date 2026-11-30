@@ -660,6 +660,8 @@ export const ru: Record<MessageKey, string> = {
   "members.resourceAccess": "Доступ к peon и проектам",
   "members.resourceAccessHint": "Выберите доступные участнику peon, затем отметьте видимые проекты на каждом из них.",
   "members.peonAccess": "доступ к peon",
+  "members.peonAdministrator": "Администратор peon",
+  "members.peonAdministratorHint": "Все проекты этого peon, включая новые, и их участники. Без настроек самого peon, базового промпта, обновлений и логинов.",
   "members.saveAccess": "Сохранить доступ",
   "members.noPeons": "К этому пространству не подключены peon.",
   "members.accessLoadFailed": "не удалось загрузить права доступа",

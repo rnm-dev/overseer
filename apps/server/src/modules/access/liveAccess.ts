@@ -10,6 +10,9 @@ export interface AccessClient {
   role: Role | null;
   allowedPeons: Set<string> | null;
   allowedProjects: Map<string, Set<string>> | null;
+  // Peons where this member is a Peon administrator: every project there is
+  // visible. Configuration events stay the owner's.
+  administeredPeons?: Set<string>;
   tails: Map<string, AbortController>;
   participant?: SessionParticipantAuth | null;
 }
@@ -20,6 +23,7 @@ export async function refreshClientAccess(client: AccessClient): Promise<void> {
     client.role = "member";
     client.allowedPeons = new Set([client.participant.peonId]);
     client.allowedProjects = new Map();
+    client.administeredPeons = new Set();
     return;
   }
   const before = accessFingerprint(client);
@@ -28,17 +32,20 @@ export async function refreshClientAccess(client: AccessClient): Promise<void> {
   if (role === "owner") {
     client.allowedPeons = null;
     client.allowedProjects = null;
+    client.administeredPeons = new Set();
     abortTailsIfAccessChanged(client, before);
     return;
   }
   if (!role) {
     client.allowedPeons = new Set();
     client.allowedProjects = new Map();
+    client.administeredPeons = new Set();
     abortTailsIfAccessChanged(client, before);
     return;
   }
   const access = await listMemberAccess(client.workspaceId, client.userId);
-  client.allowedPeons = new Set(access.peonIds);
+  client.administeredPeons = new Set(access.administratorPeonIds ?? []);
+  client.allowedPeons = new Set([...access.peonIds, ...client.administeredPeons]);
   const projects = new Map<string, Set<string>>();
   for (const item of access.projects) {
     const keys = projects.get(item.peonId) ?? new Set<string>();
@@ -58,7 +65,8 @@ export function accessFingerprint(client: AccessClient): string {
     .flatMap(([peonId, keys]) => [...keys].map((key) => `${peonId}\0${key}`))
     .sort()
     .join(",");
-  return `member:${peons}:${projects}`;
+  const administered = [...(client.administeredPeons ?? [])].sort().join(",");
+  return `member:${peons}:${projects}:${administered}`;
 }
 
 export function abortTailsIfAccessChanged(client: AccessClient, before: string): void {
@@ -74,7 +82,7 @@ export function peonVisible(client: AccessClient, peonId: string): boolean {
 
 export function projectVisible(client: AccessClient, peonId: string, projectKey: string, projectId?: string | null): boolean {
   if (client.participant) return client.participant.peonId === peonId;
-  if (client.role === "owner") return true;
+  if (client.role === "owner" || client.administeredPeons?.has(peonId)) return true;
   const allowed = client.allowedProjects?.get(peonId);
   return !!allowed && (projectId ? allowed.has(`id:${projectId}`) : allowed.has(`key:${projectKey}`));
 }

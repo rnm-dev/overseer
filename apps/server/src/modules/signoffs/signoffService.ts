@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { callPeon, connOfRecord } from "../../infrastructure/peonHttp/index.js";
 import { registry, isPeonConnected, type PeonRecord } from "../fleet/index.js";
-import { allowedProjects, canAccessPeon, canManageProject } from "../access/index.js";
+import { allowedProjects, canAccessPeon, canManageProject, isPeonAdministrator } from "../access/index.js";
 import type { Role } from "../workspaces/index.js";
 import { getIndexedProject } from "../projects/index.js";
 import { flushSourceContext } from "../triggers/index.js";
@@ -69,13 +69,14 @@ function named(viewer: Viewer, assigneeIds: readonly string[]): boolean {
   return assigneeIds.some((id) => id === viewer.userId || id.toLowerCase() === email);
 }
 
-// Who may decide: the named assignees; otherwise the project's administrators
-// and the workspace owners. A sign-off outside any project is the owners'.
+// Who may decide: the named assignees; otherwise the project's administrators,
+// the Peon's administrators and the workspace owners. A sign-off outside any
+// project is the owners' and the Peon administrators'.
 export async function viewerMayDecide(viewer: Viewer, peonId: string, summary: PeonSignoffSummary): Promise<boolean> {
   if (summary.orphaned) return false;
   if (summary.assigneeIds.length > 0) return named(viewer, summary.assigneeIds) || viewer.role === "owner";
   if (viewer.role === "owner") return true;
-  if (!summary.projectKey) return false;
+  if (!summary.projectKey) return isPeonAdministrator(viewer.workspaceId, viewer.userId, viewer.role, peonId);
   // Administrator grants are keyed by the project's id when it has one.
   const project = await getIndexedProject(peonId, summary.projectKey);
   return canManageProject(viewer.workspaceId, viewer.userId, viewer.role, peonId, summary.projectKey, project?.projectId ?? null);
