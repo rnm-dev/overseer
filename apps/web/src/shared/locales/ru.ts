@@ -825,6 +825,8 @@ export const ru: Record<MessageKey, string> = {
   "tasks.openOfTotal": "Открыто {open} из {total}",
   "tasks.noneWithTasks": "Ни один проект ещё не ведёт задачи. Наведи на проект ниже и нажми «Настроить».",
   "tasks.updateForLists": "Обнови этот Peon, чтобы видеть, в каких проектах есть задачи.",
+  "tasks.summary": "Задач: {total} · статусов: {statuses}",
+  "tasks.emptyColumn": "Пусто",
   "tasks.tab": "Задачи",
   "tasks.noProjects": "На этом Peon пока нет проектов.",
   "tasks.pickProject": "Выбери проект слева, чтобы увидеть его доску задач.",

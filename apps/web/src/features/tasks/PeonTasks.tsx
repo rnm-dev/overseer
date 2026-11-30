@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { KanbanSquare, PowerOff, RefreshCw } from "lucide-react";
 import { useParams } from "react-router";
 import { api, ApiError } from "../../shared/api";
 import { useApiResource } from "../../shared/useApiResource";
-import { Button, Card } from "../../shared/ui";
+import { Button, Card, ContentHeader, ContentHeaderLayout, ContentHeaderTitle, toolbarItemClass } from "../../shared/ui";
+import { MOBILE_CONTENT_HEADER_ID } from "../sessions/mobileHeader";
 import { useT } from "../../shared/i18n";
 import { Markdown } from "../../shared/RichText";
 import { usePeon } from "../fleet/context";
@@ -61,6 +64,8 @@ export function PeonTasks() {
 
 function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
   const t = useT();
+  const [mobileHeaderNode, setMobileHeaderNode] = useState<HTMLElement | null>(null);
+  useEffect(() => setMobileHeaderNode(document.getElementById(MOBILE_CONTENT_HEADER_ID)), []);
   const { peon, base } = usePeon();
   const detail = useApiResource<ProjectDetail>(`${base}/projects/${encodeURIComponent(key)}`);
   const projectId = detail.data?.projectId ?? null;
@@ -88,67 +93,103 @@ function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
   const data = board.data;
   const columns = data?.enabled ? tasksByStatus(data) : null;
 
-  return <div className="space-y-3">
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 border-b border-edge bg-surface-raised/40 px-5 py-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-sm font-bold text-ink">{detail.data?.label || key}</h2>
-          <p className="mt-0.5 text-xs text-ink-faint">{t("proj.tasks.hint")}</p>
+  const title = detail.data?.label || key;
+  const actions = peon.online && data?.enabled ? (
+    <>
+      <button type="button" className={toolbarItemClass()} disabled={busy} onClick={() => void board.reload()} title={t("proj.tasks.refresh")}>
+        <RefreshCw size={14} aria-hidden /><span className="hidden lg:inline">{t("proj.tasks.refresh")}</span>
+      </button>
+      <button type="button" className={toolbarItemClass()} disabled={busy} onClick={() => void toggle(false)} title={t("proj.tasks.disable")}>
+        <PowerOff size={14} aria-hidden /><span className="hidden lg:inline">{t("proj.tasks.disable")}</span>
+      </button>
+    </>
+  ) : undefined;
+  const identity = <ContentHeaderTitle title={title}>{title}</ContentHeaderTitle>;
+  const metadata = (
+    <div className="flex h-3 min-w-0 items-center gap-1.5 whitespace-nowrap font-mono text-[0.625rem] leading-3 text-ink-faint">
+      <span className="truncate">{data?.enabled ? t("tasks.summary", { total: data.tasks.length, statuses: data.statuses.length }) : "docs/tasks"}</span>
+    </div>
+  );
+
+  return <>
+    {mobileHeaderNode && createPortal(
+      <ContentHeaderLayout compact metadataPlacement="below" identity={identity} metadata={metadata} actions={actions} />,
+      mobileHeaderNode,
+    )}
+    {/* The same bar as a session: outside the content, fixed over the pane. */}
+    <ContentHeader className="hidden md:block" metadataPlacement="below" identity={identity} metadata={metadata} actions={actions} />
+
+    <div className="space-y-4">
+      {!peon.online && <p role="status" className="font-mono text-sm text-ink-faint">{t("peon.offlineNote")}</p>}
+      {peon.online && (board.loading || detail.loading) && !data && (
+        <div className="flex min-h-40 items-center justify-center"><span className="loading-spinner" role="status" aria-label={t("proj.tasks.loading")} /></div>
+      )}
+      {peon.online && board.error != null && !data && (
+        <p role="alert" className="font-mono text-sm text-danger">⚠ {board.error instanceof ApiError && board.error.status === 404 && board.error.code !== "UNKNOWN_PROJECT" ? t("proj.tasks.unsupported") : t("error.loadFailed")}</p>
+      )}
+      {error && <p role="alert" className="border-l-2 border-danger bg-danger/5 py-2 pl-3 font-mono text-sm text-danger">⚠ {error}</p>}
+      {data && !data.enabled && (
+        <div className="glass-panel mx-auto grid max-w-lg place-items-center gap-4 rounded-2xl px-8 py-12 text-center">
+          <span aria-hidden className="grid h-12 w-12 place-items-center rounded-2xl border border-dashed border-edge-emphasis text-ink-faint">
+            <KanbanSquare size={20} />
+          </span>
+          <p className="text-sm leading-relaxed text-ink-muted">{t("proj.tasks.off")}</p>
+          <Button size="sm" disabled={busy} onClick={() => void toggle(true)}>{t("proj.tasks.setup")}</Button>
         </div>
-        {peon.online && data?.enabled && (
-          <>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void board.reload()}>{t("proj.tasks.refresh")}</Button>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void toggle(false)}>{t("proj.tasks.disable")}</Button>
-          </>
-        )}
-      </div>
-      <div className="p-5">
-        {!peon.online && <p role="status" className="font-mono text-sm text-ink-faint">{t("peon.offlineNote")}</p>}
-        {peon.online && (board.loading || detail.loading) && !data && <p role="status" className="font-mono text-sm text-ink-faint">{t("proj.tasks.loading")}</p>}
-        {peon.online && board.error != null && !data && (
-          <p role="alert" className="font-mono text-sm text-danger">⚠ {board.error instanceof ApiError && board.error.status === 404 && board.error.code !== "UNKNOWN_PROJECT" ? t("proj.tasks.unsupported") : t("error.loadFailed")}</p>
-        )}
-        {error && <p role="alert" className="mb-3 border-l-2 border-danger bg-danger/5 py-2 pl-3 font-mono text-sm text-danger">⚠ {error}</p>}
-        {data && !data.enabled && (
-          <div className="grid place-items-center gap-3 py-10 text-center">
-            <p className="max-w-md text-sm text-ink-muted">{t("proj.tasks.off")}</p>
-            <Button size="sm" disabled={busy} onClick={() => void toggle(true)}>{t("proj.tasks.setup")}</Button>
+      )}
+      {columns && (
+        // No box around the board: each column is its own glass panel.
+        <div className="-mx-1 overflow-x-auto px-1 pb-2">
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${data!.statuses.length}, minmax(15rem, 1fr))` }}>
+            {[...columns].map(([status, tasks], index) => {
+              const last = index === data!.statuses.length - 1;
+              return (
+                <section key={status} aria-label={status} className="glass-panel flex min-h-[60vh] flex-col rounded-xl">
+                  <header className="flex items-center gap-2 px-3.5 pb-2 pt-3">
+                    <span aria-hidden className={`h-1.5 w-1.5 flex-none rounded-full ${last ? "bg-ink-faint" : tasks.length > 0 ? "bg-accent" : "bg-edge-strong"}`} />
+                    <h3 className="min-w-0 flex-1 truncate font-display text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-ink-muted">{status}</h3>
+                    <span className={`flex-none rounded-full px-1.5 font-body text-[0.625rem] font-semibold leading-4 tabular-nums ${tasks.length > 0 && !last ? "bg-accent/15 text-accent-strong" : "bg-surface-raised text-ink-faint"}`}>{tasks.length}</span>
+                  </header>
+                  <div className="flex flex-1 flex-col gap-2 px-2.5 pb-3">
+                    {tasks.length === 0 && (
+                      <div className="grid flex-1 place-items-center rounded-lg border border-dashed border-edge/70 px-3 py-8 font-body text-[0.6875rem] text-ink-faint">{t("tasks.emptyColumn")}</div>
+                    )}
+                    {tasks.map((task) => (
+                      <details key={task.id} className={`group rounded-lg border border-edge-subtle bg-surface/40 px-3 py-2.5 transition-colors hover:border-edge-strong open:border-edge-strong ${last ? "opacity-70 hover:opacity-100" : ""}`}>
+                        <summary className="cursor-pointer list-none">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[0.625rem] text-ink-faint">{task.id}</span>
+                            {task.updated && <span className="ml-auto font-mono text-[0.625rem] text-ink-faint">{task.updated}</span>}
+                          </div>
+                          <p className={`mt-1 text-sm leading-snug text-ink ${last ? "line-through decoration-ink-faint/60" : ""}`}>{task.title}</p>
+                          {task.assignee && (
+                            <p className="mt-2 flex items-center gap-1.5 truncate text-[0.6875rem] text-ink-muted">
+                              <span aria-hidden className="grid h-4 w-4 flex-none place-items-center rounded-full bg-accent/15 font-semibold text-[0.5625rem] uppercase text-accent-strong">{task.assignee[0]}</span>
+                              <span className="truncate">{task.assignee}</span>
+                            </p>
+                          )}
+                        </summary>
+                        <div className="mt-2.5 border-t border-edge-subtle pt-2.5 text-sm">
+                          {task.body ? <Markdown source={task.body} /> : <p className="text-xs text-ink-faint">{t("proj.tasks.noBody")}</p>}
+                          <p className="mt-2 break-all font-mono text-[0.625rem] text-ink-faint">docs/{task.path}</p>
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
-        )}
-        {columns && (
-          <div className="grid gap-3 overflow-x-auto" style={{ gridTemplateColumns: `repeat(${data!.statuses.length}, minmax(12rem, 1fr))` }}>
-            {[...columns].map(([status, tasks]) => (
-              <section key={status} aria-label={status} className="surface surface--subtle flex min-h-40 flex-col gap-2 p-3">
-                <h3 className="flex items-center justify-between font-mono text-xs uppercase tracking-wide text-ink-muted">
-                  <span>{status}</span><span className="text-ink-faint">{tasks.length}</span>
-                </h3>
-                {tasks.map((task) => (
-                  <details key={task.id} className="rounded border border-edge bg-surface p-2.5">
-                    <summary className="cursor-pointer list-none">
-                      <p className="font-mono text-[0.7rem] text-ink-faint">{task.id}</p>
-                      <p className="text-sm text-ink">{task.title}</p>
-                      {task.assignee && <p className="mt-1 truncate text-xs text-ink-muted">{task.assignee}</p>}
-                    </summary>
-                    <div className="mt-2 border-t border-edge pt-2 text-sm">
-                      {task.body ? <Markdown source={task.body} /> : <p className="text-xs text-ink-faint">{t("proj.tasks.noBody")}</p>}
-                      <p className="mt-2 break-all font-mono text-[0.7rem] text-ink-faint">docs/{task.path}</p>
-                      {task.updated && <p className="font-mono text-[0.7rem] text-ink-faint">{t("proj.tasks.updated", { date: task.updated })}</p>}
-                    </div>
-                  </details>
-                ))}
-              </section>
-            ))}
-          </div>
-        )}
-        {data?.enabled && data.problems.length > 0 && (
-          <div className="mt-4">
-            <h3 className="font-mono text-xs uppercase tracking-wide text-ink-muted">{t("proj.tasks.problems")}</h3>
-            <ul className="mt-1 space-y-0.5 font-mono text-xs text-ink-faint">
-              {data.problems.map((problem) => <li key={problem.path}>docs/{problem.path} — {t(PROBLEM_LABELS[problem.reason] ?? "proj.tasks.problem.INVALID_FILE")}</li>)}
-            </ul>
-          </div>
-        )}
-      </div>
-    </Card>
-  </div>;
+        </div>
+      )}
+      {data?.enabled && data.problems.length > 0 && (
+        <div className="glass-panel rounded-xl px-4 py-3">
+          <h3 className="font-display text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-warning">{t("proj.tasks.problems")}</h3>
+          <ul className="mt-1.5 space-y-0.5 font-mono text-xs text-ink-faint">
+            {data.problems.map((problem) => <li key={problem.path}>docs/{problem.path} — {t(PROBLEM_LABELS[problem.reason] ?? "proj.tasks.problem.INVALID_FILE")}</li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  </>;
 }

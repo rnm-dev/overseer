@@ -823,6 +823,8 @@ export const en = {
   "tasks.openOfTotal": "{open} open of {total}",
   "tasks.noneWithTasks": "No project tracks tasks yet. Hover a project below and choose Set up.",
   "tasks.updateForLists": "Update this Peon to see which projects have tasks.",
+  "tasks.summary": "{total} tasks · {statuses} statuses",
+  "tasks.emptyColumn": "Nothing here",
   "tasks.tab": "Tasks",
   "tasks.noProjects": "No projects on this Peon yet.",
   "tasks.pickProject": "Pick a project on the left to see its task board.",
