@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useParams } from "react-router";
-import { ArrowLeft, Check, Clock3, Copy, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { Check, Clock3, Copy, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { api, json } from "../../shared/api";
 import { useT } from "../../shared/i18n";
 import { Avatar } from "../../shared/Avatar";
 import { Badge, Button, Card, ConfirmationDialog, Input, OverseerWordmark } from "../../shared/ui";
 import { useWorkspace } from "./workspace";
+import { Breadcrumbs } from "../../shared/Breadcrumbs";
 import { MemberPasswordReset } from "./MemberPasswordReset";
-import { MemberAccessDialog } from "./MemberAccessDialog";
 
 type Role = "owner" | "member";
 
@@ -43,7 +43,6 @@ export function Members() {
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [accessMember, setAccessMember] = useState<Member | null>(null);
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null);
 
   const load = useCallback(async () => {
@@ -142,9 +141,7 @@ export function Members() {
     <div className="min-h-screen px-4 pb-24 pt-5 sm:px-6 sm:pt-8">
       <div className="mx-auto max-w-5xl">
         <header className="mb-8">
-          <Link to={`/workspaces/${encodeURIComponent(workspaceId)}`} className="mb-6 inline-flex items-center gap-2 font-mono text-xs text-ink-faint transition-colors hover:text-ink">
-            <ArrowLeft size={14} aria-hidden /> {t("members.back")}
-          </Link>
+          <Breadcrumbs className="mb-6" items={[{ label: workspace.name, to: `/workspaces/${encodeURIComponent(workspaceId)}` }, { label: t("members.title") }]} />
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="mb-3"><OverseerWordmark /></div>
@@ -191,7 +188,7 @@ export function Members() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                        {member.role === "member" && <button type="button" className="h-9 rounded-md px-3 font-display text-xs text-ink-muted transition-colors hover-wash hover:text-ink" onClick={() => setAccessMember(member)}>{t("members.access")}</button>}
+                        {member.role === "member" && <Link to={`/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(member.userId)}/access`} className="grid h-9 place-items-center rounded-md px-3 font-display text-xs text-ink-muted transition-colors hover-wash hover:text-ink">{t("members.access")}</Link>}
                         <select style={{ width: 124 }} className="field !py-2 !text-xs" aria-label={t("members.roleFor", { name: member.githubLogin || member.email })} disabled={busy === member.userId} value={member.role} onChange={(event) => void changeRole(member, event.target.value as Role)}>
                           <option value="member">{t("role.member")}</option>
                           <option value="owner">{t("role.owner")}</option>
@@ -268,7 +265,6 @@ export function Members() {
           onConfirm={() => void removeMember(memberToRemove)}
         />
       )}
-      {accessMember && <MemberAccessDialog workspaceId={workspaceId} member={accessMember} onClose={() => setAccessMember(null)} />}
     </div>
   );
 }

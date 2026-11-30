@@ -21,6 +21,8 @@ const SignoffDetail = lazy(() => import("../features/signoffs/SignoffDetail").th
 const PeonStats = lazy(() => import("../features/stats/PeonStats").then((m) => ({ default: m.PeonStats })));
 const PeonSettingsLayout = lazy(() => import("../features/settings/PeonSettingsLayout").then((m) => ({ default: m.PeonSettingsLayout })));
 const Members = lazy(() => import("../features/workspaces/Members").then((m) => ({ default: m.Members })));
+const MemberAccess = lazy(() => import("../features/workspaces/MemberAccess").then((m) => ({ default: m.MemberAccess })));
+const MemberPeonAccess = lazy(() => import("../features/workspaces/MemberAccess").then((m) => ({ default: m.MemberPeonAccess })));
 const WorkspaceDashboard = lazy(() => import("../features/workspaces/WorkspaceDashboard").then((m) => ({ default: m.WorkspaceDashboard })));
 const WorkspaceSessions = lazy(() => import("../features/workspaces/WorkspaceSessions").then((m) => ({ default: m.WorkspaceSessions })));
 const WorkspaceSessionsEmpty = lazy(() => import("../features/workspaces/WorkspaceSessions").then((m) => ({ default: m.WorkspaceSessionsEmpty })));
@@ -114,6 +116,8 @@ export function App() {
         <Route index element={<Dashboard />} />
         <Route path="workspaces/:workspaceId" element={<WorkspaceDashboard />} />
         <Route path="workspaces/:workspaceId/members" element={<Members />} />
+        <Route path="workspaces/:workspaceId/members/:userId/access" element={<MemberAccess />} />
+        <Route path="workspaces/:workspaceId/members/:userId/access/:peonId" element={<MemberPeonAccess />} />
         <Route path="workspaces/:workspaceId/sessions" element={<WorkspaceSessions />}>
           <Route index element={<WorkspaceSessionsEmpty />} />
           <Route path=":peonId/:sid" element={<PeonSessionDetail />} />
