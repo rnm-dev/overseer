@@ -7,6 +7,7 @@ import { Avatar } from "../../shared/Avatar";
 import { Badge, Button, Card, ConfirmationDialog, Input, OverseerWordmark } from "../../shared/ui";
 import { useWorkspace } from "./workspace";
 import { MemberPasswordReset } from "./MemberPasswordReset";
+import { MemberAccessDialog } from "./MemberAccessDialog";
 
 type Role = "owner" | "member";
 
@@ -29,19 +30,6 @@ interface Invite {
   expiresAt: number | null;
 }
 
-interface ResourceAccess {
-  peonIds: string[];
-  projects: { peonId: string; projectKey: string; projectId?: string | null }[];
-  administratorPeonIds?: string[];
-}
-
-interface AccessPeon {
-  peonId: string;
-  name: string | null;
-  online: boolean;
-  projects: { key: string; projectId?: string | null }[];
-}
-
 export function Members() {
   const t = useT();
   const { workspaceId = "" } = useParams();
@@ -55,10 +43,7 @@ export function Members() {
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [accessMember, setAccessMember] = useState<string | null>(null);
-  const [access, setAccess] = useState<ResourceAccess | null>(null);
-  const [accessPeons, setAccessPeons] = useState<AccessPeon[]>([]);
-  const [accessBusy, setAccessBusy] = useState(false);
+  const [accessMember, setAccessMember] = useState<Member | null>(null);
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null);
 
   const load = useCallback(async () => {
@@ -153,80 +138,6 @@ export function Members() {
     }
   }
 
-  async function openAccess(member: Member) {
-    if (accessMember === member.userId) {
-      setAccessMember(null);
-      return;
-    }
-    setAccessMember(member.userId);
-    setAccess(null);
-    setAccessBusy(true);
-    setError(null);
-    try {
-      const [accessResult, peonResult] = await Promise.all([
-        api<{ access: ResourceAccess }>(`/workspaces/${workspaceId}/members/${encodeURIComponent(member.userId)}/access`),
-        api<{ peons: Omit<AccessPeon, "projects">[] }>(`/workspaces/${workspaceId}/peons`),
-      ]);
-      const peons = await Promise.all(peonResult.peons.map(async (peon) => {
-        try {
-          const result = await api<{ projects: { key: string; projectId?: string | null }[] }>(`/workspaces/${workspaceId}/peons/${encodeURIComponent(peon.peonId)}/projects`);
-          return { ...peon, projects: result.projects ?? [] };
-        } catch {
-          return { ...peon, projects: [] };
-        }
-      }));
-      setAccess(accessResult.access);
-      setAccessPeons(peons);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("members.accessLoadFailed"));
-      setAccessMember(null);
-    } finally {
-      setAccessBusy(false);
-    }
-  }
-
-  function togglePeon(peonId: string, enabled: boolean) {
-    setAccess((current) => current ? {
-      peonIds: enabled ? [...new Set([...current.peonIds, peonId])] : current.peonIds.filter((id) => id !== peonId),
-      projects: enabled ? current.projects : current.projects.filter((item) => item.peonId !== peonId),
-      administratorPeonIds: enabled ? current.administratorPeonIds : current.administratorPeonIds?.filter((id) => id !== peonId),
-    } : current);
-  }
-
-  // A Peon administrator reaches every project on that Peon, so the
-  // per-project checkboxes give way to a note while the grant is on.
-  function toggleAdministrator(peonId: string, enabled: boolean) {
-    setAccess((current) => {
-      if (!current) return current;
-      const others = (current.administratorPeonIds ?? []).filter((id) => id !== peonId);
-      return { ...current, administratorPeonIds: enabled ? [...others, peonId] : others };
-    });
-  }
-
-  function toggleProject(peonId: string, projectKey: string, projectId: string | null | undefined, enabled: boolean) {
-    setAccess((current) => {
-      if (!current) return current;
-      const projects = enabled
-        ? [...current.projects.filter((item) => item.peonId !== peonId || (projectId ? item.projectId !== projectId : item.projectKey !== projectKey)), { peonId, projectKey, projectId: projectId ?? null }]
-        : current.projects.filter((item) => item.peonId !== peonId || (projectId ? item.projectId !== projectId : item.projectKey !== projectKey));
-      return { ...current, peonIds: enabled ? [...new Set([...current.peonIds, peonId])] : current.peonIds, projects };
-    });
-  }
-
-  async function saveAccess() {
-    if (!accessMember || !access) return;
-    setAccessBusy(true);
-    setError(null);
-    try {
-      await api(`/workspaces/${workspaceId}/members/${encodeURIComponent(accessMember)}/access`, { ...json(access), method: "PUT" });
-      setAccessMember(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("members.accessSaveFailed"));
-    } finally {
-      setAccessBusy(false);
-    }
-  }
-
   return (
     <div className="min-h-screen px-4 pb-24 pt-5 sm:px-6 sm:pt-8">
       <div className="mx-auto max-w-5xl">
@@ -280,7 +191,7 @@ export function Members() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                        {member.role === "member" && <button type="button" className={`h-9 rounded-md px-3 font-display text-xs transition-colors ${accessMember === member.userId ? "bg-accent/10 text-accent-strong" : "text-ink-muted hover-wash hover:text-ink"}`} onClick={() => void openAccess(member)}>{t("members.access")}</button>}
+                        {member.role === "member" && <button type="button" className="h-9 rounded-md px-3 font-display text-xs text-ink-muted transition-colors hover-wash hover:text-ink" onClick={() => setAccessMember(member)}>{t("members.access")}</button>}
                         <select style={{ width: 124 }} className="field !py-2 !text-xs" aria-label={t("members.roleFor", { name: member.githubLogin || member.email })} disabled={busy === member.userId} value={member.role} onChange={(event) => void changeRole(member, event.target.value as Role)}>
                           <option value="member">{t("role.member")}</option>
                           <option value="owner">{t("role.owner")}</option>
@@ -289,38 +200,6 @@ export function Members() {
                         {member.role === "member" && <button type="button" title={t("action.remove")} aria-label={t("members.removeConfirm", { name: member.githubLogin || member.email })} className="grid h-9 w-9 place-items-center rounded-md text-ink-faint transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40" disabled={busy === member.userId} onClick={() => setMemberToRemove(member)}><Trash2 size={15} aria-hidden /></button>}
                       </div>
                     </div>
-                    {accessMember === member.userId && <div className="border-t border-edge bg-surface/35 px-5 py-5">
-                      <div className="mb-4 flex items-start justify-between gap-4">
-                        <div><h3 className="font-display text-sm font-semibold text-ink">{t("members.resourceAccess")}</h3><p className="mt-1 font-mono text-[0.68rem] text-ink-faint">{t("members.resourceAccessHint")}</p></div>
-                        <button type="button" className="btn-ghost" onClick={() => setAccessMember(null)}>{t("action.cancel")}</button>
-                      </div>
-                      {accessBusy && !access ? <div className="loading-spinner" /> : access && <div className="space-y-3">
-                        {accessPeons.length === 0 ? <p className="font-mono text-xs text-ink-faint">{t("members.noPeons")}</p> : accessPeons.map((peon) => {
-                          const peonEnabled = access.peonIds.includes(peon.peonId);
-                          const peonAdministrator = access.administratorPeonIds?.includes(peon.peonId) ?? false;
-                          return <div key={peon.peonId} className="surface surface--subtle">
-                            <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
-                              <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={peonEnabled} onChange={(event) => togglePeon(peon.peonId, event.target.checked)} />
-                              <span className="h-2 w-2 rounded-full bg-surface-disabled" />
-                              <span className="font-display text-sm font-semibold text-ink">{peon.name || peon.peonId}</span>
-                              <span className="ml-auto font-mono text-[0.65rem] text-ink-faint">{t("members.peonAccess")}</span>
-                            </label>
-                            {peonEnabled && <label className="flex cursor-pointer items-start gap-3 border-t border-edge px-4 py-3">
-                              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" checked={peonAdministrator} onChange={(event) => toggleAdministrator(peon.peonId, event.target.checked)} />
-                              <span><span className="block font-display text-xs font-semibold text-ink">{t("members.peonAdministrator")}</span><span className="mt-0.5 block font-mono text-[0.65rem] text-ink-faint">{t("members.peonAdministratorHint")}</span></span>
-                            </label>}
-                            {peonEnabled && !peonAdministrator && <div className="border-t border-edge px-4 py-3">
-                              <p className="mb-2 font-display text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("peon.tab.projects")}</p>
-                              {peon.projects.length === 0 ? <p className="font-mono text-[0.68rem] text-ink-faint">{t("peon.projects.empty")}</p> : <div className="grid gap-2 sm:grid-cols-2">{peon.projects.map((project) => {
-                                const checked = access.projects.some((item) => item.peonId === peon.peonId && (project.projectId ? item.projectId === project.projectId : item.projectKey === project.key));
-                                return <label key={project.projectId ?? project.key} className="flex cursor-pointer items-center gap-2 rounded-md border border-edge px-3 py-2 font-mono text-xs text-ink-muted hover:border-edge-strong hover:text-ink"><input type="checkbox" className="accent-[var(--color-accent)]" checked={checked} onChange={(event) => toggleProject(peon.peonId, project.key, project.projectId, event.target.checked)} /><span className="truncate">{project.key}</span></label>;
-                              })}</div>}
-                            </div>}
-                          </div>;
-                        })}
-                        <div className="flex justify-end pt-1"><Button onClick={() => void saveAccess()} disabled={accessBusy}>{accessBusy ? t("peon.settings.saving") : t("members.saveAccess")}</Button></div>
-                      </div>}
-                    </div>}
                     </li>
                   ))}
                 </ul>
@@ -389,6 +268,7 @@ export function Members() {
           onConfirm={() => void removeMember(memberToRemove)}
         />
       )}
+      {accessMember && <MemberAccessDialog workspaceId={workspaceId} member={accessMember} onClose={() => setAccessMember(null)} />}
     </div>
   );
 }
