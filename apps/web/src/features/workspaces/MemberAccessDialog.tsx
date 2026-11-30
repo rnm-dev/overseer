@@ -3,7 +3,7 @@ import { Check, Crown, FolderKanban, Lock, Search, Server } from "lucide-react";
 import { api, json } from "../../shared/api";
 import { useT } from "../../shared/i18n";
 import { Avatar } from "../../shared/Avatar";
-import { Button, Dialog, Input, StatusDot } from "../../shared/ui";
+import { Button, Dialog, StatusDot } from "../../shared/ui";
 
 export interface ResourceAccess {
   peonIds: string[];
@@ -141,7 +141,7 @@ export function MemberAccessDialog({ workspaceId, member, onClose }: { workspace
       ) : peons.length === 0 ? (
         <p className="py-8 text-center font-mono text-xs text-ink-faint">{t("members.noPeons")}</p>
       ) : (
-        <div className="space-y-3">
+        <div className="-mx-1 divide-y divide-edge/70">
           {peons.map((peon) => (
             <PeonAccessCard
               key={peon.peonId}
@@ -188,14 +188,14 @@ function PeonAccessCard({ peon, level, isChecked, onLevel, onProjects }: {
   const allVisibleOn = visible.length > 0 && visible.every(isChecked);
 
   return (
-    <section className={`surface surface--subtle overflow-hidden transition-colors ${level === "admin" ? "ring-1 ring-accent/35" : ""}`}>
-      <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+    <section className="px-1 py-3.5">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <Server size={16} className="flex-none text-ink-faint" aria-hidden />
+          <Server size={15} className="flex-none text-ink-faint" aria-hidden />
           <span className="truncate font-display text-sm font-semibold text-ink">{peon.name || peon.peonId}</span>
           <StatusDot state={peon.online ? "on" : "off"} />
         </div>
-        <div role="radiogroup" aria-label={t("members.levelFor", { name: peon.name || peon.peonId })} className="grid grid-cols-3 gap-0.5 rounded-lg border border-edge bg-ink/5 p-0.5">
+        <div role="radiogroup" aria-label={t("members.levelFor", { name: peon.name || peon.peonId })} className="grid grid-cols-3 rounded-lg bg-ink/[0.06] p-0.5">
           {options.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
@@ -203,9 +203,9 @@ function PeonAccessCard({ peon, level, isChecked, onLevel, onProjects }: {
               role="radio"
               aria-checked={level === value}
               onClick={() => onLevel(value)}
-              className={`flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 font-display text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60 ${level === value ? "bg-surface-raised text-ink shadow-sm" : "text-ink-muted hover:text-ink"}`}
+              className={`flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 font-display text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60 ${level === value ? value === "admin" ? "bg-accent/15 text-accent-strong" : "bg-surface-raised text-ink shadow-sm" : "text-ink-faint hover:text-ink"}`}
             >
-              <Icon size={13} aria-hidden className={level === value && value === "admin" ? "text-accent" : undefined} />
+              <Icon size={13} aria-hidden />
               {label}
             </button>
           ))}
@@ -213,24 +213,18 @@ function PeonAccessCard({ peon, level, isChecked, onLevel, onProjects }: {
       </div>
 
       {level === "projects" && (
-        <div className="border-t border-edge px-4 py-3">
+        <div className="mt-3 pl-[1.6rem]">
           {peon.projects.length === 0 ? (
             <p className="font-mono text-[0.68rem] text-ink-faint">{t("peon.projects.empty")}</p>
           ) : (
             <>
-              <div className="mb-2.5 flex items-center gap-2">
-                {peon.projects.length > 6 && (
-                  <div className="relative min-w-0 flex-1">
-                    <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden />
-                    <Input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t("members.findProject")} className="!h-8 !pl-8 !text-xs" />
-                  </div>
-                )}
-                <span className="ml-auto font-mono text-[0.65rem] text-ink-faint">{t("members.projectsSelected", { n: selected, total: peon.projects.length })}</span>
-                <button type="button" className="btn-ghost !h-8 !text-xs" disabled={visible.length === 0} onClick={() => onProjects(visible, !allVisibleOn)}>
-                  {allVisibleOn ? t("members.selectNone") : t("members.selectAll")}
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
+              {peon.projects.length > 6 && (
+                <label className="mb-2.5 flex items-center gap-2 border-b border-edge/70 pb-1.5 text-ink-faint focus-within:border-accent/50 focus-within:text-ink">
+                  <Search size={13} aria-hidden />
+                  <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t("members.findProject")} className="min-w-0 flex-1 bg-transparent font-body text-xs text-ink outline-none placeholder:text-ink-faint" />
+                </label>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5">
                 {visible.map((project) => {
                   const checked = isChecked(project);
                   return (
@@ -240,7 +234,7 @@ function PeonAccessCard({ peon, level, isChecked, onLevel, onProjects }: {
                       role="checkbox"
                       aria-checked={checked}
                       onClick={() => onProjects([project], !checked)}
-                      className={`inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border px-3 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60 ${checked ? "border-accent/60 bg-accent/10 text-accent-strong" : "border-edge text-ink-muted hover:border-edge-strong hover:text-ink"}`}
+                      className={`inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-3 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60 ${checked ? "bg-accent/15 text-accent-strong" : "bg-ink/[0.05] text-ink-muted hover:bg-ink/10 hover:text-ink"}`}
                     >
                       {checked && <Check size={12} aria-hidden />}
                       <span className="truncate">{project.key}</span>
@@ -249,29 +243,30 @@ function PeonAccessCard({ peon, level, isChecked, onLevel, onProjects }: {
                 })}
                 {visible.length === 0 && <p className="font-mono text-[0.68rem] text-ink-faint">{t("members.noProjectMatch")}</p>}
               </div>
+              <p className="mt-2 flex items-center gap-2 font-mono text-[0.65rem] text-ink-faint">
+                {t("members.projectsSelected", { n: selected, total: peon.projects.length })}
+                <span aria-hidden>·</span>
+                <button type="button" className="text-ink-muted underline-offset-2 transition-colors hover:text-ink hover:underline disabled:opacity-40" disabled={visible.length === 0} onClick={() => onProjects(visible, !allVisibleOn)}>
+                  {allVisibleOn ? t("members.selectNone") : t("members.selectAll")}
+                </button>
+              </p>
             </>
           )}
         </div>
       )}
 
       {level === "admin" && (
-        <div className="grid gap-3 border-t border-edge bg-accent/[0.04] px-4 py-3 sm:grid-cols-2">
-          <div>
-            <p className="mb-1.5 font-display text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-accent-strong">{t("members.admin.can")}</p>
-            <ul className="space-y-1 font-body text-xs text-ink-muted">
-              {(["members.admin.can.projects", "members.admin.can.manage", "members.admin.can.create"] as const).map((key) => (
-                <li key={key} className="flex gap-1.5"><Check size={13} className="mt-0.5 flex-none text-accent" aria-hidden />{t(key)}</li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <p className="mb-1.5 font-display text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("members.admin.cannot")}</p>
-            <ul className="space-y-1 font-body text-xs text-ink-muted">
-              {(["members.admin.cannot.settings", "members.admin.cannot.infra", "members.admin.cannot.people"] as const).map((key) => (
-                <li key={key} className="flex gap-1.5"><Lock size={13} className="mt-0.5 flex-none text-ink-faint" aria-hidden />{t(key)}</li>
-              ))}
-            </ul>
-          </div>
+        <div className="mt-3 grid gap-x-6 gap-y-1.5 pl-[1.6rem] font-body text-xs text-ink-muted sm:grid-cols-2">
+          <ul className="space-y-1.5">
+            {(["members.admin.can.projects", "members.admin.can.manage", "members.admin.can.create"] as const).map((key) => (
+              <li key={key} className="flex gap-2"><Check size={13} className="mt-0.5 flex-none text-accent" aria-hidden />{t(key)}</li>
+            ))}
+          </ul>
+          <ul className="space-y-1.5">
+            {(["members.admin.cannot.settings", "members.admin.cannot.infra", "members.admin.cannot.people"] as const).map((key) => (
+              <li key={key} className="flex gap-2 text-ink-faint"><Lock size={13} className="mt-0.5 flex-none" aria-hidden />{t(key)}</li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
