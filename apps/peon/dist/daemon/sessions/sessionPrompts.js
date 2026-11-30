@@ -1,4 +1,4 @@
-import { PROJECT_DOCS_INDEX, readProjectDoc } from "../projects/index.js";
+import { PROJECT_DOCS_INDEX, projectTasksEnabled, readProjectDoc } from "../projects/index.js";
 export const OUTCOME_SCHEMA = {
     type: "object",
     properties: {
@@ -55,7 +55,11 @@ const OUTCOME_CONTRACT_APPEND = `Your final response must report an outcome:
 Always report an outcome, even if you are certain you failed immediately. This applies to every
 message you're asked to respond to, including follow-ups sent after you already concluded —
 each one gets its own fresh outcome, which may differ from your previous one.`;
-function buildProjectContext(project) {
+// Only for projects that opted in (docs/tasks/config.yml). The rules live in
+// the project's own README so every other session pays nothing for them.
+const PROJECT_TASKS_POINTER = `This project tracks tasks as files in docs/tasks/. Read docs/tasks/README.md before
+creating, updating, or moving a task.`;
+function buildProjectContext(project, tasksEnabled) {
     const guidance = `This session belongs to the Peon project ${project.label} (${project.key}). Its working
 directory is ${project.dir}. Project documentation lives in ${project.dir}/docs. When project
 context, architecture, setup, workflows, or operational details are relevant, read
@@ -78,23 +82,26 @@ filesystem paths or file:// URLs for documentation cross-references. Relative ..
 valid only when they still resolve within docs/; external https:// links are allowed. Before
 finishing a documentation change, verify that every modified local cross-reference resolves to
 an existing file inside docs/.`;
+    const withTasks = tasksEnabled && projectTasksEnabled(project.dir) ? `${guidance}\n\n${PROJECT_TASKS_POINTER}` : guidance;
     try {
         const index = readProjectDoc(project.dir, PROJECT_DOCS_INDEX);
         const content = index.content.trim();
         if (!content)
-            return guidance;
+            return withTasks;
         const truncationNotice = index.truncated
             ? "\n\n[The injected index is truncated; read docs/index.md before relying on omitted content.]"
             : "";
-        return `${guidance}\n\nProject documentation index (docs/index.md, injected into the main prompt):\n\n${content}${truncationNotice}`;
+        return `${withTasks}\n\nProject documentation index (docs/index.md, injected into the main prompt):\n\n${content}${truncationNotice}`;
     }
     catch {
         // A missing or temporarily unreadable index must not prevent a session from
         // starting. The guidance above tells the agent where durable context belongs.
-        return guidance;
+        return withTasks;
     }
 }
-export function buildSystemPrompt(expectsOutcome, candidates, previewDir, project, soul, currentUser, allowSessionSpawning = false) {
+export function buildSystemPrompt(expectsOutcome, candidates, previewDir, project, soul, currentUser, allowSessionSpawning = false, 
+// The Peon-level switch; a project's own opt-in only counts while it is on.
+tasksEnabled = true) {
     let prompt = expectsOutcome
         ? `${BASE_SYSTEM_PROMPT}\n\n${OUTCOME_CONTRACT_APPEND}`
         : BASE_SYSTEM_PROMPT;
@@ -110,7 +117,7 @@ identity (for example, as the assignee when they ask you to assign a task to the
         prompt += `\n\nPeon soul (Markdown):\n${peonSoul}`;
     }
     if (project)
-        prompt += `\n\n${buildProjectContext(project)}`;
+        prompt += `\n\n${buildProjectContext(project, tasksEnabled)}`;
     if (candidates.length === 0)
         return prompt;
     const list = candidates.map((project) => `- ${project.key}: ${project.label} (dir: ${project.dir})`).join("\n");

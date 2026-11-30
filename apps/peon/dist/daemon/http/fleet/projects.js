@@ -1,11 +1,11 @@
 import { fail } from "./error.js";
-import { ProjectServiceError, ProjectDocsError } from "../../projects/index.js";
+import { ProjectServiceError, ProjectDocsError, ProjectTasksError } from "../../projects/index.js";
 function failProjectService(res, error) {
     if (error instanceof ProjectServiceError) {
         fail(res, error.status, error.kind, error.message);
         return;
     }
-    if (error instanceof ProjectDocsError) {
+    if (error instanceof ProjectDocsError || error instanceof ProjectTasksError) {
         fail(res, error.status, error.code, error.message);
         return;
     }
@@ -66,6 +66,7 @@ function projectListRows(projectService, sessionProjectReader) {
 }
 export function attachProjectRoutes(router, options) {
     const { projectService, sessionProjectReader } = options;
+    const tasksEnabled = options.tasksEnabled ?? (() => true);
     const digest = (req) => {
         const value = req.headers["peon-project-digest"];
         if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value)) {
@@ -120,6 +121,69 @@ export function attachProjectRoutes(router, options) {
         const docPath = (req.params.rest ?? []).join("/");
         try {
             res.json(projectService.documentById(req.params.projectId, docPath));
+        }
+        catch (error) {
+            failProjectService(res, error);
+        }
+    });
+    router.get("/tasks/projects", (_req, res) => {
+        if (!tasksEnabled())
+            return fail(res, 409, "TASKS_DISABLED", "project tasks are switched off on this Peon");
+        try {
+            res.json(projectService.taskProjects());
+        }
+        catch (error) {
+            failProjectService(res, error);
+        }
+    });
+    router.use("/projects/by-id/:projectId/tasks", (_req, res, next) => {
+        if (tasksEnabled())
+            return next();
+        fail(res, 409, "TASKS_DISABLED", "project tasks are switched off on this Peon");
+    });
+    router.get("/projects/by-id/:projectId/tasks", (req, res) => {
+        try {
+            res.json(projectService.tasksById(req.params.projectId));
+        }
+        catch (error) {
+            failProjectService(res, error);
+        }
+    });
+    router.post("/projects/by-id/:projectId/tasks/setup", (req, res) => {
+        try {
+            res.status(201).json(projectService.enableTasksById(req.params.projectId));
+        }
+        catch (error) {
+            failProjectService(res, error);
+        }
+    });
+    router.post("/projects/by-id/:projectId/tasks", (req, res) => {
+        try {
+            res.status(201).json({ task: projectService.createTaskById(req.params.projectId, req.body) });
+        }
+        catch (error) {
+            failProjectService(res, error);
+        }
+    });
+    router.patch("/projects/by-id/:projectId/tasks/:taskId", (req, res) => {
+        try {
+            res.json({ task: projectService.updateTaskById(req.params.projectId, req.params.taskId, req.body) });
+        }
+        catch (error) {
+            failProjectService(res, error);
+        }
+    });
+    router.post("/projects/by-id/:projectId/tasks/:taskId/move", (req, res) => {
+        try {
+            res.json({ task: projectService.moveTaskById(req.params.projectId, req.params.taskId, req.body) });
+        }
+        catch (error) {
+            failProjectService(res, error);
+        }
+    });
+    router.delete("/projects/by-id/:projectId/tasks/config", (req, res) => {
+        try {
+            res.json(projectService.disableTasksById(req.params.projectId));
         }
         catch (error) {
             failProjectService(res, error);

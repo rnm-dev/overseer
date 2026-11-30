@@ -476,7 +476,7 @@ export function createAgentRouter(options = {}) {
         }
     });
     // --- projects ------------------------------------------------------------
-    attachProjectRoutes(router, { projectService, sessionProjectReader });
+    attachProjectRoutes(router, { projectService, sessionProjectReader, tasksEnabled: () => settings.get().tasksEnabled !== false });
     attachFleetProjectFileRoutes(router, {
         fileAccessService,
         projectReader: projectFileReader,

@@ -111,6 +111,8 @@ repository — that content lives here.
   compatibility/diagnostic APIs and publication gates.
 - [Peon 1.4.0 preparation](peon-1.4.0-release.md) — sign-offs, triggers,
   message threads, turns that always end, and publication gates.
+- [Peon 1.5.0 preparation](peon-1.5.0-release.md) — project task files, the
+  `tasksEnabled` switch and publication gates.
 - [agent CLI updates](agent-cli-updates.md) — the driver-owned updater contract,
   supported installation ownership and safe refusal rules for Codex and Claude.
 - [agent provider login](agent-provider-login.md) — separate Claude and Codex

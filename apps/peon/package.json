@@ -1,6 +1,6 @@
 {
   "name": "@rnm-dev/peon",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "peon — autonomous coding agent daemon and CLI, managed through Overseer",
   "license": "MIT",
   "author": "RNM Dev",
@@ -76,8 +76,5 @@
     "ajv": "^8.17.1",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
-  },
-  "bundleDependencies": [
-    "@rnm-dev/protocol"
-  ]
+  }
 }

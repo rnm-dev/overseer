@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { projectDocumentation, readProjectDoc } from "./docs.js";
 import { listProjectSkills } from "./skills.js";
+import { createProjectTask, disableProjectTasks, enableProjectTasks, moveProjectTask, projectTaskBoard, projectTasksEnabled, updateProjectTask } from "./tasks.js";
 import { slugify, suggestDir, } from "./state.js";
 export const MAX_PROJECT_QUICK_LINKS = 100;
 export const MAX_PROJECT_QUICK_LINK_TITLE_LENGTH = 120;
@@ -48,6 +49,42 @@ export class ProjectService {
     }
     documentById(projectId, docPath) {
         return readProjectDoc(this.requireProjectId(projectId).dir, docPath);
+    }
+    // The projects that opted in to task files, for the Tasks sidebar, with
+    // how many tasks each has and how many are open (not in the last status).
+    taskProjects() {
+        return {
+            projects: this.projects.list()
+                .filter((record) => !record.archivedAt && projectTasksEnabled(record.dir))
+                .map((record) => {
+                const board = projectTaskBoard(record.dir);
+                const last = board.statuses[board.statuses.length - 1];
+                return {
+                    projectId: record.projectId,
+                    key: record.key,
+                    total: board.tasks.length,
+                    open: board.tasks.filter((task) => task.status !== last).length,
+                };
+            }),
+        };
+    }
+    tasksById(projectId) {
+        return projectTaskBoard(this.requireProjectId(projectId).dir);
+    }
+    enableTasksById(projectId) {
+        return enableProjectTasks(this.requireProjectId(projectId).dir);
+    }
+    disableTasksById(projectId) {
+        return disableProjectTasks(this.requireProjectId(projectId).dir);
+    }
+    createTaskById(projectId, input) {
+        return createProjectTask(this.requireProjectId(projectId).dir, input);
+    }
+    updateTaskById(projectId, taskId, input) {
+        return updateProjectTask(this.requireProjectId(projectId).dir, taskId, input);
+    }
+    moveTaskById(projectId, taskId, input) {
+        return moveProjectTask(this.requireProjectId(projectId).dir, taskId, input);
     }
     skillsById(projectId) {
         return { skills: listProjectSkills(this.requireProjectId(projectId).dir) };

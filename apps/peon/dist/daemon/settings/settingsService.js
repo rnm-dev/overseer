@@ -63,6 +63,7 @@ export class SettingsService extends EventEmitter {
             taskTimeoutMs: s.taskTimeoutMs,
             maxBudgetUsd: s.maxBudgetUsd,
             signoffsEnabled: s.signoffsEnabled !== false,
+            tasksEnabled: s.tasksEnabled !== false,
         };
     }
     getDaemonConfigurationView(settings = this.get()) {
@@ -78,6 +79,7 @@ export class SettingsService extends EventEmitter {
             taskTimeoutMs: settings.taskTimeoutMs,
             maxBudgetUsd: settings.maxBudgetUsd,
             signoffsEnabled: settings.signoffsEnabled !== false,
+            tasksEnabled: settings.tasksEnabled !== false,
         };
     }
     patchDaemonConfiguration(body) {
@@ -102,7 +104,7 @@ export class SettingsService extends EventEmitter {
         const allowed = new Set([
             "name", "defaultAgent", "fileTransferRoot", "heartbeatIntervalMs",
             "aiDefaultModel", "aiDefaultReasoningEffort", "soul",
-            "maxTurns", "taskTimeoutMs", "maxBudgetUsd", "signoffsEnabled",
+            "maxTurns", "taskTimeoutMs", "maxBudgetUsd", "signoffsEnabled", "tasksEnabled",
         ]);
         const unknown = Object.keys(value).find((key) => !allowed.has(key));
         if (unknown)
@@ -175,6 +177,11 @@ export class SettingsService extends EventEmitter {
             if (typeof body.signoffsEnabled !== "boolean")
                 this.throwBadRequest("signoffsEnabled must be a boolean");
             patch.signoffsEnabled = body.signoffsEnabled;
+        }
+        if ("tasksEnabled" in body) {
+            if (typeof body.tasksEnabled !== "boolean")
+                this.throwBadRequest("tasksEnabled must be a boolean");
+            patch.tasksEnabled = body.tasksEnabled;
         }
         if ("name" in body) {
             const name = body.name;
@@ -395,6 +402,7 @@ export class SettingsService extends EventEmitter {
             taskTimeoutMs: settings.taskTimeoutMs,
             maxBudgetUsd: settings.maxBudgetUsd,
             signoffsEnabled: settings.signoffsEnabled !== false,
+            tasksEnabled: settings.tasksEnabled !== false,
         };
     }
     throwBadRequest(error) {
