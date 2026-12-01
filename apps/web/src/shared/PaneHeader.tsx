@@ -38,17 +38,17 @@ export function Breadcrumbs({ crumbs, label, max = 5, className = "" }: {
 }) {
   const shown = visibleCrumbs(crumbs, max);
   return (
-    <nav aria-label={label} className={`flex min-w-0 flex-1 items-center gap-1 font-display text-sm ${className}`}>
+    <nav aria-label={label} className={`flex min-w-0 flex-1 items-center gap-0.5 font-display text-[13px] ${className}`}>
       {shown.map((crumb, index) => {
         const last = index === shown.length - 1;
         return (
-          <span key={crumb ? `${index}:${crumb.label}` : "gap"} className={`flex min-w-0 items-center gap-1 ${last ? "flex-[0_1_auto]" : "flex-[0_10_auto]"}`}>
-            {index > 0 && <ChevronRight size={13} className="shrink-0 text-ink-faint/55" aria-hidden />}
+          <span key={crumb ? `${index}:${crumb.label}` : "gap"} className={`flex min-w-0 items-center gap-0.5 ${last ? "flex-[0_1_auto]" : "flex-[0_10_auto]"}`}>
+            {index > 0 && <ChevronRight size={12} strokeWidth={2.25} className="shrink-0 text-ink-faint/40" aria-hidden />}
             {!crumb
-              ? <span className="shrink-0 text-ink-faint" aria-hidden>…</span>
+              ? <span className="shrink-0 px-1 text-ink-faint" aria-hidden>…</span>
               : crumb.onSelect && !last
-                ? <button type="button" onClick={crumb.onSelect} title={crumb.title ?? crumb.label} className="min-w-0 truncate text-ink-muted transition-colors hover:text-accent-strong">{crumb.label}</button>
-                : <span className={`min-w-0 truncate ${last ? "text-ink" : "text-ink-muted"}`} title={crumb.title ?? crumb.label} aria-current={last ? "location" : undefined}>{crumb.label}</span>}
+                ? <button type="button" onClick={crumb.onSelect} title={crumb.title ?? crumb.label} className="hover-wash min-w-0 truncate rounded px-1.5 py-0.5 text-ink-muted transition-colors hover:text-ink">{crumb.label}</button>
+                : <span className={`min-w-0 truncate px-1.5 py-0.5 ${last ? "font-semibold text-ink" : "text-ink-muted"}`} title={crumb.title ?? crumb.label} aria-current={last ? "location" : undefined}>{crumb.label}</span>}
           </span>
         );
       })}
@@ -65,8 +65,8 @@ export function PaneHeader({ crumbs, label, actions, max }: {
   max?: number;
 }) {
   return (
-    <header className="relative sticky top-0 z-10 flex h-8 flex-none items-center gap-3 border-b border-edge app-backdrop pl-3 pr-1">
-      <Breadcrumbs crumbs={crumbs} label={label} max={max} className="font-bold tracking-wide" />
+    <header className="relative sticky top-0 z-10 flex h-10 flex-none items-center gap-3 border-b border-edge-subtle bg-canvas pl-1.5 pr-1.5">
+      <Breadcrumbs crumbs={crumbs} label={label} max={max} className="font-medium" />
       {actions && <div className="flex flex-none items-center gap-0.5">{actions}</div>}
     </header>
   );

@@ -55,6 +55,13 @@ screen, fading out toward the horizon (`body::before` in
 `apps/web/src/app/index.css`). Neon Nocturne uses it for its grid floor. It is
 decoration only and never takes pointer input. Flutter ignores it.
 
+## Film grain
+
+`--ov-app-grain` is an optional opacity (default 0). When set, the web app
+overlays a white fractal-noise texture over the whole app (`body::after` in
+`index.css`); the SVG lives there because manifests cannot carry `url()`.
+Blueprint uses 0.07. Flutter ignores it.
+
 ## Text glow
 
 Two optional tokens add `text-shadow`: `--ov-display-text-shadow` on headings,

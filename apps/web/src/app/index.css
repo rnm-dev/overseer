@@ -131,6 +131,20 @@ body::before {
   mask-image: linear-gradient(to top, #000 15%, transparent 85%);
 }
 
+/* Optional film grain: a theme sets --ov-app-grain to an opacity (0.04-0.1
+   reads as paper). The noise texture lives here because manifests cannot
+   carry url(); it overlays the whole app so fixed chrome shows no seam. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  opacity: var(--ov-app-grain, 0);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -0.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
 /* iOS Safari can keep the root scrolling element movable behind a fixed,
  * overflow-hidden child, especially while its address bar changes height.
  * A transcript has its own Virtuoso scroller, so freeze the document itself. */
@@ -1867,19 +1881,21 @@ html.peon-sidebar-resizing * {
   color: var(--ov-interactive-hover-ink);
 }
 
-/* Resize handles light the panel's own border: a child line would sit inside
-   the border, and the panel's rounded clip hides anything drawn over it. */
-#peon-navigation:has(> .panel-resize-handle:hover),
-#peon-navigation:has(> .panel-resize-handle:active) {
-  border-right-color: color-mix(in srgb, var(--color-accent) 70%, transparent);
+/* Resize handles light a line that hugs the panel's edge and fades out toward
+   both ends, so the panel's rounded clip only ever trims the faded tips. */
+.panel-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--color-accent) 30%, var(--color-accent) 70%, transparent);
+  transition: opacity 150ms ease;
 }
-#peon-navigation:has(> .panel-resize-handle:focus-visible) {
-  border-right-color: var(--color-accent);
-}
-.session-files-pane:has(> .panel-resize-handle:hover),
-.session-files-pane:has(> .panel-resize-handle:active) {
-  border-left-color: color-mix(in srgb, var(--color-accent) 70%, transparent);
-}
-.session-files-pane:has(> .panel-resize-handle:focus-visible) {
-  border-left-color: var(--color-accent);
-}
+.session-files-pane > .panel-resize-handle::after { left: 0; }
+#peon-navigation > .panel-resize-handle::after { right: 0; }
+.panel-resize-handle:hover::after,
+.panel-resize-handle:active::after { opacity: 0.7; }
+.panel-resize-handle:focus-visible::after { opacity: 1; }
