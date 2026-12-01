@@ -8,6 +8,21 @@ export interface Crumb {
   title?: string;
 }
 
+// A path read as places: docs/a/b.md is Root › docs › a › b.md, and choosing
+// `a` goes to docs/a. The last crumb is where you are, so it leads nowhere;
+// "" is the root itself.
+export function pathCrumbs(path: string, rootLabel: string, onNavigate?: (path: string) => void): Crumb[] {
+  const segments = path.split("/").filter(Boolean);
+  return [
+    { label: rootLabel, onSelect: segments.length && onNavigate ? () => onNavigate("") : undefined },
+    ...segments.map((segment, index) => {
+      const place = segments.slice(0, index + 1).join("/");
+      const last = index === segments.length - 1;
+      return { label: segment, title: place, onSelect: !last && onNavigate ? () => onNavigate(place) : undefined };
+    }),
+  ];
+}
+
 // Collapses the middle of a long path so the start and where you are stay
 // readable in a narrow pane: Project › … › features › brd.md.
 export function visibleCrumbs(crumbs: Crumb[], max: number): (Crumb | null)[] {

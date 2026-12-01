@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../shared/i18n";
-import { PaneHeader } from "../../shared/PaneHeader";
+import { PaneHeader, pathCrumbs } from "../../shared/PaneHeader";
 import { readStoredValue, writeStoredValue } from "../../shared/storedValue";
 import { useApiResource } from "../../shared/useApiResource";
 import type { ProjectDetail } from "../fleet/peonApi";
@@ -105,8 +105,8 @@ function SessionDocsPane({ base, projectKey }: { base: string; projectKey: strin
 // mounted and are only hidden, so going back to the tree finds it as it was
 // left, scrolled and expanded, instead of reading it again.
 export function SessionSidePane({
-  peonId, base, projectKey, projectKeyKnown, view, label, file, activePath, reveal,
-  onRevealFolder, onOpenFile, onFileMoved, onFileDeleted, refreshRevision,
+  peonId, base, projectKey, projectKeyKnown, view, label, file, activePath, folder, reveal,
+  onFolderChange, onOpenFile, onFileMoved, onFileDeleted, refreshRevision,
 }: {
   peonId: string;
   base: string;
@@ -117,8 +117,11 @@ export function SessionSidePane({
   // The file view, built by the owner of the preview state.
   file: ReactNode;
   activePath?: string | null;
+  // The folder the Files view is in, "" for the project root. Its path is the
+  // header, and each folder in it is a way back up.
+  folder: string;
   reveal: TreeReveal | null;
-  onRevealFolder: (folder: string) => void;
+  onFolderChange: (folder: string) => void;
   onOpenFile: (path: string, size?: number) => void;
   onFileMoved: (source: string, destination: string) => void;
   onFileDeleted: (path: string) => void;
@@ -139,10 +142,7 @@ export function SessionSidePane({
       <div className="session-pane-view flex min-h-0 flex-1 flex-col" hidden={view !== "files"}>
         <PaneHeader
           label={t("session.files.title")}
-          crumbs={[
-            { label: t("proj.docs.project"), onSelect: projectKey ? () => onRevealFolder("") : undefined },
-            { label: t("session.tab.files") },
-          ]}
+          crumbs={pathCrumbs(folder, t("proj.docs.project"), projectKey ? onFolderChange : undefined)}
         />
         {projectKey ? (
           <ProjectFileTree
@@ -155,6 +155,8 @@ export function SessionSidePane({
             onFileMoved={onFileMoved}
             onFileDeleted={onFileDeleted}
             refreshRevision={refreshRevision}
+            rootPath={folder}
+            onEnterFolder={onFolderChange}
             reveal={reveal}
             allowUpload
             className="flex-1"

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } fr
 import { createPortal } from "react-dom";
 import { LoaderCircle, Pencil, Save, X } from "lucide-react";
 import { useT } from "../../shared/i18n";
-import { PaneHeader, type Crumb } from "../../shared/PaneHeader";
+import { PaneHeader, pathCrumbs } from "../../shared/PaneHeader";
 import { toolbarItemClass } from "../../shared/ui";
 import { CodeEditor } from "./CodeEditor";
 import { canEditFile, useFileEditor } from "./fileEditing";
@@ -28,20 +28,6 @@ export interface ShownFile {
 
 // Asks before the file's draft is left behind, then goes — or stays.
 export type LeaveGuard = (go: () => void) => void;
-
-// The folders above a project path, each with where it leads: docs/a/b.md is
-// Project › docs › a › b.md, and choosing `a` shows docs/a.
-export function filePathCrumbs(path: string, projectLabel: string, onNavigate?: (folder: string) => void): Crumb[] {
-  const segments = path.split("/").filter(Boolean);
-  return [
-    { label: projectLabel, onSelect: onNavigate && (() => onNavigate("")) },
-    ...segments.map((segment, index) => {
-      const folder = segments.slice(0, index + 1).join("/");
-      const last = index === segments.length - 1;
-      return { label: segment, title: folder, onSelect: !last && onNavigate ? () => onNavigate(folder) : undefined };
-    }),
-  ];
-}
 
 interface Question {
   // Switching to another file can be declined, which hands the selection back;
@@ -177,7 +163,7 @@ export function ProjectFilePreview({ chrome = "modal", writable = true, onSaved,
   if (chrome === "pane") {
     return (
       <section aria-label={path} className="flex min-h-0 flex-1 flex-col">
-        <PaneHeader crumbs={filePathCrumbs(path, t("proj.docs.project"), navigate)} label={t("session.files.title")} actions={actions} />
+        <PaneHeader crumbs={pathCrumbs(path, t("proj.docs.project"), navigate)} label={t("session.files.title")} actions={actions} />
         {body}
         {answer}
       </section>

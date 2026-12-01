@@ -253,6 +253,8 @@ export const en = {
   "proj.files.resize": "Resize the file tree",
   "proj.files.dropRoot": "Drop to upload to the project root",
   "proj.files.moveRoot": "Move to the project root",
+  "proj.files.dropFolder": "Drop to upload to {name}",
+  "proj.files.moveFolder": "Move to {name}",
   "proj.files.uploading": "Uploading {done}/{total}…",
   "proj.files.uploadingOne": "Uploading {name}…",
   "proj.files.uploaded": "Uploaded {n} file(s)",

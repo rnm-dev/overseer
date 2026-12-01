@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, Check, Copy, Download, ExternalLink, Folder, FolderOpen, FolderUp, LoaderCircle, RefreshCw, Trash2, Upload } from "lucide-react";
+import { ChevronRight, Check, Copy, Download, ExternalLink, Folder, FolderInput, FolderOpen, FolderUp, LoaderCircle, RefreshCw, Trash2, Upload } from "lucide-react";
 import { ApiError } from "../../shared/api";
 import { useSingleFlight } from "../../shared/useSingleFlight";
 import { useT } from "../../shared/i18n";
@@ -51,10 +51,11 @@ interface FileMenuState {
 
 // The root has no path to copy, and a read-only tree offers no uploads — so a
 // folder menu is only ever refresh plus whatever else applies. Peon deletes
-// regular files only, so a folder is never offered Delete.
-export function fileMenuItemCount(kind: "file" | "dir", path: string, allowUpload: boolean) {
+// regular files only, so a folder is never offered Delete. A folder the tree
+// can go into, other than the one it shows, is also offered Open.
+export function fileMenuItemCount(kind: "file" | "dir", path: string, allowUpload: boolean, enterable = false) {
   if (kind === "file") return 3 + (allowUpload ? 1 : 0);
-  return 1 + (allowUpload ? 2 : 0) + (path ? 1 : 0);
+  return 1 + (allowUpload ? 2 : 0) + (path ? 1 : 0) + (enterable ? 1 : 0);
 }
 
 // A place in the tree to bring into view: its folders are opened, the row is
@@ -75,8 +76,14 @@ export function revealFolders(reveal: Pick<TreeReveal, "path" | "kind">): string
   return reveal.kind === "dir" ? folders : folders.slice(0, -1);
 }
 
-export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, activePath, onOpenFile, onFileMoved, onFileDeleted, refreshRevision = 0, allowUpload = false, reveal = null, className = "" }: {
+export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, activePath, onOpenFile, onFileMoved, onFileDeleted, refreshRevision = 0, allowUpload = false, reveal = null, rootPath = "", onEnterFolder, className = "" }: {
   filesBase: string;
+  // Makes a folder the one the tree shows, from its menu. Absent, folders only
+  // expand in place.
+  onEnterFolder?: (path: string) => void;
+  // The folder the tree shows, "" for the project root. Empty space around the
+  // rows stands for it: drops, uploads and its menu land there.
+  rootPath?: string;
   peonId: string;
   projectKey: string;
   // How a tree path is named for reading and saving. The tree never assembles
@@ -101,7 +108,12 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
   const [menu, setMenu] = useState<FileMenuState | null>(null);
   const [copied, setCopied] = useState(false);
   const [directories, setDirectories] = useState<Record<string, DirectoryState>>({});
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set([""]));
+  // Read inside effects that must not re-run whenever a listing lands.
+  const directoriesRef = useRef(directories);
+  directoriesRef.current = directories;
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set([rootPath]));
+  const rootPathRef = useRef(rootPath);
+  rootPathRef.current = rootPath;
   const refreshFlight = useSingleFlight();
   const requestGenerationRef = useRef(0);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -182,8 +194,9 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
     };
   }, [menu]);
 
+  const enterable = (kind: "file" | "dir", path: string) => !!onEnterFolder && kind === "dir" && path !== rootPath;
   const openMenu = (kind: "file" | "dir", path: string, size: number | undefined, x: number, y: number) => {
-    const items = fileMenuItemCount(kind, path, allowUpload);
+    const items = fileMenuItemCount(kind, path, allowUpload, enterable(kind, path));
     if (items === 0) return;
     setCopied(false);
     setMenu({ path, kind, size, ...fileContextMenuPosition(x, y, window.innerWidth, window.innerHeight, items) });
@@ -206,10 +219,23 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
 
   useEffect(() => {
     setDirectories({});
-    setExpanded(new Set([""]));
-    load("");
+    setExpanded(new Set([rootPathRef.current]));
+    load(rootPathRef.current);
     return () => { requestGenerationRef.current += 1; };
   }, [filesBase, load]);
+
+  // Moving to another folder keeps every listing already read, so going back
+  // up is instant and only revalidated quietly; a folder never read is asked
+  // for. The view starts at the folder's top.
+  const shownRootRef = useRef(rootPath);
+  useEffect(() => {
+    if (shownRootRef.current === rootPath) return;
+    shownRootRef.current = rootPath;
+    if (!directoriesRef.current[rootPath]) void load(rootPath);
+    else void refreshDirectory(rootPath);
+    setExpanded((current) => new Set(current).add(rootPath));
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [load, refreshDirectory, rootPath]);
 
   const refreshExpanded = useCallback(async () => {
     const token = refreshFlight.begin();
@@ -221,7 +247,7 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
     }
   }, [expanded, refreshDirectory, refreshFlight]);
 
-  const watchUnavailable = useProjectDirectoryWatch(peonId, projectKey, new Set([...expanded].filter((path) => !path || directories[parentPath(path)]?.entries.some((entry) => entry.name === baseName(path) && isDirectory(entry)))), refreshDirectory, treeRef);
+  const watchUnavailable = useProjectDirectoryWatch(peonId, projectKey, new Set([...expanded].filter((path) => !path || path === rootPath || directories[parentPath(path)]?.entries.some((entry) => entry.name === baseName(path) && isDirectory(entry)))), refreshDirectory, treeRef);
 
   useEffect(() => {
     if (refreshRevision > 0) void refreshExpanded();
@@ -230,14 +256,14 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
   }, [refreshRevision]);
 
   // Folders already read are opened straight away; the rest are read in order,
-  // root first, so each row exists before its children are asked for.
-  const directoriesRef = useRef(directories);
-  directoriesRef.current = directories;
+  // outermost first, so each row exists before its children are asked for.
+  // Folders above the one shown have no rows here and are left alone.
   useEffect(() => {
     if (!reveal) return;
     let cancelled = false;
     void (async () => {
-      const folders = revealFolders(reveal);
+      const root = rootPathRef.current;
+      const folders = revealFolders(reveal).filter((folder) => !root || folder.startsWith(`${root}/`));
       for (const folder of folders) {
         if (!directoriesRef.current[folder]) await load(folder);
         if (cancelled) return;
@@ -295,7 +321,7 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
     // it will finally live rather than at the end of the list.
     const arriving = transfers.pending.filter((row) => row.parent === path);
     const entries = sortEntries([...state.entries.filter((entry) => !arriving.some((row) => row.name === entry.name)), ...arriving.map((row) => ({ name: row.name, type: row.type, arriving: row }))] as ProjectFileEntry[]);
-    if (path === "" && entries.length === 0) return <p className="p-3 font-mono text-xs text-ink-faint">{t("proj.files.empty")}</p>;
+    if (path === rootPath && entries.length === 0) return <p className="p-3 font-mono text-xs text-ink-faint">{t("proj.files.empty")}</p>;
     return entries.map((entry) => {
       const arrivingRow = (entry as ProjectFileEntry & { arriving?: PendingUpload }).arriving;
       if (arrivingRow) return <ArrivingRow key={`arriving:${entry.name}`} row={arrivingRow} depth={depth} label={t("proj.files.uploadingOne", { name: entry.name })} />;
@@ -338,8 +364,8 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
   return (
     <div
       ref={treeRef}
-      className={`group/file-tree relative flex min-h-0 flex-col rounded-xl transition-[background-color,box-shadow] duration-150 ${transfers.dropTarget === "" ? "bg-accent/[0.06] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent-deep)_75%,transparent)]" : ""} ${className}`}
-      {...transfers.dropZoneProps("")}
+      className={`group/file-tree relative flex min-h-0 flex-col rounded-xl transition-[background-color,box-shadow] duration-150 ${transfers.dropTarget === rootPath ? "bg-accent/[0.06] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent-deep)_75%,transparent)]" : ""} ${className}`}
+      {...transfers.dropZoneProps(rootPath)}
     >
       {watchUnavailable && <div role="status" className="flex items-center gap-2 px-3 py-1.5 text-xs text-ink-muted">
         <span className="flex-1">{t("proj.files.autoUnavailable")}</span>
@@ -349,14 +375,14 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto p-1.5"
         // A row that opened its own menu has already claimed the event; the
-        // empty space around the rows stands for the project root.
+        // empty space around the rows stands for the folder shown.
         onContextMenu={(event) => {
           if (event.defaultPrevented) return;
           event.preventDefault();
-          openMenu("dir", "", undefined, event.clientX, event.clientY);
+          openMenu("dir", rootPath, undefined, event.clientX, event.clientY);
         }}
       >
-        {renderDirectory("", 0)}
+        {renderDirectory(rootPath, 0)}
       </div>
       {allowUpload && <>
         <input ref={filePicker} type="file" multiple className="hidden" onChange={(event) => uploadPicked(event.target.files)} />
@@ -364,7 +390,11 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
             that offers one reads the attribute rather than the property. */}
         <input ref={folderPicker} type="file" multiple className="hidden" {...{ webkitdirectory: "" }} onChange={(event) => uploadPicked(event.target.files)} />
       </>}
-      {transfers.dropTarget === "" && <div className="pointer-events-none absolute inset-x-3 bottom-3 rounded-lg bg-surface/95 px-3 py-2 text-center font-mono text-xs text-accent-strong shadow-lg">{transfers.dragSource ? t("proj.files.moveRoot") : t("proj.files.dropRoot")}</div>}
+      {transfers.dropTarget === rootPath && <div className="pointer-events-none absolute inset-x-3 bottom-3 rounded-lg bg-surface/95 px-3 py-2 text-center font-mono text-xs text-accent-strong shadow-lg">{
+        rootPath
+          ? t(transfers.dragSource ? "proj.files.moveFolder" : "proj.files.dropFolder", { name: baseName(rootPath) })
+          : t(transfers.dragSource ? "proj.files.moveRoot" : "proj.files.dropRoot")
+      }</div>}
       {transfers.status && (
         <div className={`flex flex-none items-center gap-2 bg-black/10 px-3 py-2 font-mono text-[0.68rem] ${transfers.status.error ? "text-danger" : "text-ink-faint"}`} title={transfers.status.message}>
           {transfers.status.busy && <LoaderCircle size={13} className="flex-none animate-spin text-accent-deep" aria-hidden />}
@@ -395,6 +425,12 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
               <Download size={12} className="flex-none text-ink-faint" aria-hidden />
             </a>
           </>}
+          {enterable(menu.kind, menu.path) && (
+            <button type="button" role="menuitem" className={FILE_MENU_ITEM_CLASS} onClick={() => { setMenu(null); onEnterFolder?.(menu.path); }}>
+              <span className="min-w-0 flex-1 truncate">{t("file.open")}</span>
+              <FolderInput size={12} className="flex-none text-ink-faint" aria-hidden />
+            </button>
+          )}
           {menu.kind === "dir" && (
             <button type="button" role="menuitem" className={FILE_MENU_ITEM_CLASS} onClick={() => { setMenu(null); void (menu.path ? refreshDirectory(menu.path) : refreshExpanded()); }}>
               <span className="min-w-0 flex-1 truncate">{t("proj.files.refresh")}</span>

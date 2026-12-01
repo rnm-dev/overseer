@@ -1,4 +1,5 @@
-import { useCallback, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { parentPath } from "../projects/fileTransfers";
 import { createPortal } from "react-dom";
 import { useT } from "../../shared/i18n";
 import { ProjectFilePreview, type LeaveGuard } from "../projects/ProjectFilePreview";
@@ -8,6 +9,11 @@ import { PreviewPanel, type PreviewTarget } from "./PreviewPanel";
 import type { MessageAttachment } from "./parsing";
 import type { SessionPaneTab } from "./SessionHeader";
 import { SessionSidePane } from "./SessionSidePane";
+
+// Whether a path is somewhere under a folder; everything is under the root.
+export function isWithinFolder(path: string, folder: string): boolean {
+  return !folder || path.startsWith(`${folder}/`);
+}
 
 interface FilePreview {
   path: string;
@@ -54,6 +60,10 @@ export function SessionOverlays({
 }: Props) {
   const t = useT();
   const [localFileRefreshRevision, setLocalFileRefreshRevision] = useState(0);
+  // The folder the Files view is in. A path crumb goes to one; closing a file
+  // goes to the one holding it, unless the view already shows it.
+  const [folder, setFolder] = useState("");
+  useEffect(() => setFolder(""), [projectKey]);
   const [reveal, setReveal] = useState<TreeReveal | null>(null);
   // The tree keeps marking the file last read after it is closed, so going
   // back shows where the operator came from.
@@ -62,11 +72,11 @@ export function SessionOverlays({
     setReveal((current) => ({ path, kind, nonce: (current?.nonce ?? 0) + 1 }));
   }, []);
   const openPath = projectFilePreview?.path ?? null;
-  const showFolder = useCallback((folder: string) => {
+  const showFolder = useCallback((target: string) => {
     if (openPath) setLastFilePath(openPath);
     onShowFiles();
-    revealInTree(folder, "dir");
-  }, [onShowFiles, openPath, revealInTree]);
+    setFolder(target);
+  }, [onShowFiles, openPath]);
 
   // Only one file is shown at a time: opening a project file clears the
   // session artifact and the other way round (see PeonSessionDetail).
@@ -86,6 +96,7 @@ export function SessionOverlays({
           setLastFilePath(path);
           // Closing returns to the file's place in the tree, if the tree is
           // what the pane goes back to.
+          if (!isWithinFolder(path, folder)) setFolder(parentPath(path));
           revealInTree(path, "file");
         }}
         onNavigate={fileDocked ? showFolder : undefined}
@@ -125,8 +136,9 @@ export function SessionOverlays({
           label={dockedFile ? (projectFile ? projectFilePreview?.path : artifactPreview?.path) ?? "" : view === "docs" ? t("session.tab.docs") : t("session.files.title")}
           file={dockedFile}
           activePath={projectFilePreview?.path ?? lastFilePath}
+          folder={folder}
           reveal={reveal}
-          onRevealFolder={(folder) => revealInTree(folder, "dir")}
+          onFolderChange={setFolder}
           onOpenFile={(path, size) => {
             setArtifactPreview(null);
             setProjectFilePreview({ path, size });

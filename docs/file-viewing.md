@@ -156,12 +156,18 @@ The pane is one frame with three views — Files, Docs, and the open file —
 under one header. `PaneHeader` (`shared/PaneHeader.tsx`) is that header: a
 breadcrumb path on the left, the view's actions on the right, the middle of a
 long path collapsed to `…`. Moving between views changes the path, not the
-frame. An open project file reads `Project › docs › features › brd.md`; a
-folder crumb shows the Files view with that folder opened, scrolled to and
-flashed once (`TreeReveal` on `ProjectFileTree`), and `Project` shows the tree
-from the top. Closing the file returns to its row in the tree, which stays
-marked. A session artifact outside the project wears the same header, with
-crumbs that lead nowhere.
+frame. An open project file reads `Project › docs › features › brd.md`.
+
+The Files view is in a folder, and its header is that folder's path
+(`Project › docs › features`), each crumb a way back up. A folder crumb in an
+open file goes into that folder; so does *Open* on a folder's menu. Inside a
+folder the tree is rooted there (`rootPath` on `ProjectFileTree`): its rows,
+its drops, its uploads and the menu on empty space all belong to that folder,
+and listings already read are kept, so going back up is instant. Closing a
+file returns to its row — flashed once (`TreeReveal`) and kept marked — and
+moves to the file's folder only if the view was not already showing it. A
+session artifact outside the project wears the same header, with crumbs that
+lead nowhere.
 
 Ownership is split so none of this sprawls:
 

@@ -255,6 +255,8 @@ export const ru: Record<MessageKey, string> = {
   "proj.files.resize": "Изменить ширину дерева файлов",
   "proj.files.dropRoot": "Перетащите для загрузки в корень проекта",
   "proj.files.moveRoot": "Переместить в корень проекта",
+  "proj.files.dropFolder": "Перетащите для загрузки в {name}",
+  "proj.files.moveFolder": "Переместить в {name}",
   "proj.files.uploading": "Загрузка {done}/{total}…",
   "proj.files.uploadingOne": "Загрузка {name}…",
   "proj.files.uploaded": "Загружено файлов: {n}",
