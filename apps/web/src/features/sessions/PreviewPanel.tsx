@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Download, Pin, PinOff, X } from "lucide-react";
+import { toolbarItemClass } from "../../shared/ui";
 import { ApiError } from "../../shared/api";
 import type { Translate } from "../../shared/i18n";
 import { HighlightedCode, Markdown, languageForPath } from "../../shared/RichText";
+import { PaneHeader } from "../../shared/PaneHeader";
 import { fileApiPath } from "../projects/fileLinks";
 
 export interface PreviewTarget {
@@ -222,32 +224,44 @@ export function PreviewPanel({ base, sessionId, target, pinned, onPinnedChange, 
     }
   }
 
+  // The same icon buttons a project file's title bar carries.
+  const iconButton = toolbarItemClass(false, true);
+  const copyLabel = t(`session.preview.${copyStatus === "idle" ? "copy" : copyStatus}`);
+  const actions = <>
+    <button type="button" aria-pressed={pinned} title={pinned ? t("session.preview.unpin") : t("session.preview.pin")} aria-label={pinned ? t("session.preview.unpin") : t("session.preview.pin")} onClick={() => onPinnedChange(!pinned)} className={`${iconButton} ${pinned ? "!text-accent-strong" : ""}`}>
+      {pinned ? <Pin size={16} aria-hidden /> : <PinOff size={16} aria-hidden />}
+    </button>
+    {canCopy && (
+      <button type="button" title={copyLabel} aria-label={copyLabel} onClick={() => void copyContent()} className={`${iconButton} ${copyStatus === "copied" ? "!text-accent-strong" : copyStatus === "failed" ? "!text-danger" : ""}`}>
+        {copyStatus === "copied" ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+      </button>
+    )}
+    <button type="button" title={t("session.preview.download")} aria-label={t("session.preview.download")} onClick={download} className={iconButton}><Download size={16} aria-hidden /></button>
+    <button type="button" title={t("session.preview.close")} aria-label={t("session.preview.close")} onClick={onClose} className={iconButton}><X size={16} aria-hidden /></button>
+  </>;
+
   const panel = (
     <aside className={docked
       ? "flex min-h-0 flex-1 flex-col"
       : "fixed bottom-0 right-0 top-0 z-[45] flex w-full flex-col border-l border-edge-strong bg-surface shadow-2xl sm:w-[min(54rem,70vw)]"}>
-      <header className="flex items-center gap-2 border-b border-edge px-3 py-2.5">
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-sm font-semibold text-ink" title={target.path}>{displayName(target.path)}</div>
-          <div className="truncate font-mono text-[0.68rem] text-ink-faint" title={target.path}>{target.path}</div>
-        </div>
-        <button type="button" aria-pressed={pinned} title={pinned ? t("session.preview.unpin") : t("session.preview.pin")} onClick={() => onPinnedChange(!pinned)} className={`rounded px-2 py-1 font-mono text-xs transition-colors hover-wash ${pinned ? "text-accent-strong" : "text-ink-muted"}`}>
-          {pinned ? "◆" : "◇"}
-        </button>
-        {canCopy && (
-          <button
-            type="button"
-            title={t(`session.preview.${copyStatus === "idle" ? "copy" : copyStatus}`)}
-            aria-label={t(`session.preview.${copyStatus === "idle" ? "copy" : copyStatus}`)}
-            onClick={() => void copyContent()}
-            className={`rounded px-2 py-1 transition-colors hover-wash ${copyStatus === "copied" ? "text-accent-strong" : copyStatus === "failed" ? "text-danger" : "text-ink-muted hover:text-ink"}`}
-          >
-            {copyStatus === "copied" ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-          </button>
-        )}
-        <button type="button" title={t("session.preview.download")} onClick={download} className="rounded px-2 py-1 font-mono text-xs text-ink-muted transition-colors hover-wash hover:text-ink">↓</button>
-        <button type="button" title={t("session.preview.close")} onClick={onClose} className="rounded px-2 py-1 font-mono text-lg leading-none text-ink-muted transition-colors hover-wash hover:text-ink">×</button>
-      </header>
+      {docked ? (
+        // In the side pane it wears the pane's path header, like a project
+        // file; the folders of a session path lead nowhere, so none is a link.
+        <PaneHeader
+          label={t("session.files.title")}
+          max={3}
+          crumbs={target.path.split(/[\\/]/).filter(Boolean).map((segment) => ({ label: segment, title: target.path }))}
+          actions={actions}
+        />
+      ) : (
+        <header className="flex items-center gap-2 border-b border-edge px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-display text-sm font-semibold text-ink" title={target.path}>{displayName(target.path)}</div>
+            <div className="truncate font-mono text-[0.68rem] text-ink-faint" title={target.path}>{target.path}</div>
+          </div>
+          {actions}
+        </header>
+      )}
       {file && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-edge px-3 py-1.5 font-mono text-[0.68rem] text-ink-faint">
           <span>{sizeLabel(file.size)}</span>

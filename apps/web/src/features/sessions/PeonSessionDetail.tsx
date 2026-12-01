@@ -59,6 +59,7 @@ import { useSessionMetadata } from "./useSessionMetadata";
 import { useComposerMentions, useMentionPicker } from "./useComposerMentions";
 import { readStoredJson, readStoredValue, writeStoredValue } from "../../shared/storedValue";
 import { useMediaQuery } from "../../shared/useMediaQuery";
+import type { LeaveGuard } from "../projects/ProjectFilePreview";
 import type { SessionPaneTab } from "./SessionHeader";
 import { clearComposerSelectionIfUnchanged, composerDraftKey, selectionAfterAcceptance, type ComposerSelectionDraft, useComposerSelectionDraft } from "./drafts";
 import { createContinuationSession, lastUnexecutedUserPrompt, sessionContinuationFailure, type SessionContinuationFailure } from "./sessionContinuationRecovery";
@@ -311,13 +312,21 @@ function PeonSessionDetailPage() {
   // The side pane is one surface with tabs; which tab it shows is remembered
   // across sessions, while whether it is open stays per page.
   const [paneTab, setPaneTab] = useState<SessionPaneTab>(() => readStoredValue(PANE_TAB_STORAGE_KEY) === "docs" ? "docs" : "files");
+  // Set by a project file shown in the pane: anything that takes the pane away
+  // from it asks first, so an unsaved draft is never dropped silently.
+  const fileLeaveGuardRef = useRef<LeaveGuard | null>(null);
+  const showPaneTab = useCallback((tab: SessionPaneTab) => {
+    closeFilePreview();
+    setPaneTab(tab);
+    writeStoredValue(PANE_TAB_STORAGE_KEY, tab);
+    changeFilesOpen(true);
+  }, [changeFilesOpen, closeFilePreview]);
   const selectPaneTab = useCallback((tab: SessionPaneTab) => {
     // A file shown in the pane gives way to the tab the operator asked for.
     if (paneViewport && (projectFilePreview || artifactPreview)) {
-      closeFilePreview();
-      setPaneTab(tab);
-      writeStoredValue(PANE_TAB_STORAGE_KEY, tab);
-      changeFilesOpen(true);
+      const go = () => showPaneTab(tab);
+      if (fileLeaveGuardRef.current) fileLeaveGuardRef.current(go);
+      else go();
       return;
     }
     if (filesOpen && paneTab === tab) {
@@ -327,7 +336,9 @@ function PeonSessionDetailPage() {
     setPaneTab(tab);
     writeStoredValue(PANE_TAB_STORAGE_KEY, tab);
     changeFilesOpen(true);
-  }, [artifactPreview, changeFilesOpen, closeFilePreview, filesOpen, paneTab, paneViewport, projectFilePreview]);
+  }, [artifactPreview, changeFilesOpen, filesOpen, paneTab, paneViewport, projectFilePreview, showPaneTab]);
+  // A crumb in the file's path has already asked about its draft.
+  const showFilesTab = useCallback(() => showPaneTab("files"), [showPaneTab]);
   const previewPinnedRef = useRef(false);
   useEffect(() => { previewPinnedRef.current = previewPinned; }, [previewPinned]);
   const [composerNode, setComposerNode] = useState<HTMLDivElement | null>(null);
@@ -1087,6 +1098,8 @@ function PeonSessionDetailPage() {
         projectKeyKnown={loadedMetadataKey === sessionKey || Boolean(selectedSession)}
         filesOpen={filesOpen}
         fileDocked={fileDocked}
+        onShowFiles={showFilesTab}
+        fileLeaveGuardRef={fileLeaveGuardRef}
         paneTab={paneTab}
         fileRefreshRevision={fileRefreshRevision}
         projectFilePreview={projectFilePreview}

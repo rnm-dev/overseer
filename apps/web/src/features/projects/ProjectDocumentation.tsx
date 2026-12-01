@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronRight, Folder, RefreshCw, TriangleAlert } from "lucide-react";
+import { BookOpen, Folder, RefreshCw, TriangleAlert } from "lucide-react";
 import { api, ApiError } from "../../shared/api";
+import { Breadcrumbs, PaneHeader, type Crumb } from "../../shared/PaneHeader";
 import { Markdown } from "../../shared/RichText";
 import { useT } from "../../shared/i18n";
 import { CARD_HEADER_CLASS, toolbarItemClass } from "../../shared/ui";
@@ -189,33 +190,33 @@ export function ProjectDocumentation({ base, projectId, compact = false, fill = 
   const breadcrumbs = documentationBreadcrumbs(activePath);
   const refresh = () => activePath && activePath !== "docs/index.md" ? openDocument(activePath) : goHome();
 
+  const crumbs: Crumb[] = [
+    { label: t("proj.docs.project"), onSelect: goHome },
+    ...breadcrumbs.map((part, index) => ({ label: part, onSelect: index === 0 && part === "docs" ? goHome : undefined })),
+  ];
+  const refreshButton = (
+    <button
+      type="button"
+      onClick={refresh}
+      disabled={state.kind === "loading"}
+      className={toolbarItemClass(false, true)}
+      aria-label={t("proj.docs.refresh")}
+      title={t("proj.docs.refresh")}
+    >
+      <RefreshCw size={16} className={state.kind === "loading" ? "animate-spin" : ""} aria-hidden />
+    </button>
+  );
+
   return (
     <section className={fill ? "flex h-full min-h-0 min-w-0 flex-col" : "min-w-0"}>
-      <header className={compact ? "relative sticky top-0 z-10 flex h-8 flex-none items-center gap-3 border-b border-edge app-backdrop px-3" : `relative ${CARD_HEADER_CLASS}`}>
-        <nav aria-label={t("proj.docs.breadcrumbs")} className={`flex min-w-0 flex-1 items-center gap-1 font-display text-sm ${compact ? "font-bold tracking-wide" : "font-semibold"}`}>
-          <button type="button" onClick={goHome} className="shrink-0 text-ink-muted transition-colors hover:text-accent-strong">{t("proj.docs.project")}</button>
-          {breadcrumbs.map((part, index) => {
-            const last = index === breadcrumbs.length - 1;
-            const home = index === 0 && part === "docs";
-            return <span key={`${part}-${index}`} className="contents">
-              <ChevronRight size={13} className="shrink-0 text-ink-faint/55" aria-hidden />
-              {home && !last
-                ? <button type="button" onClick={goHome} className="min-w-0 truncate text-ink-muted transition-colors hover:text-accent-strong">{part}</button>
-                : <span className={`min-w-0 truncate ${last ? "text-ink" : "text-ink-muted"}`} title={part}>{part}</span>}
-            </span>;
-          })}
-        </nav>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={state.kind === "loading"}
-          className={toolbarItemClass(false, true)}
-          aria-label={t("proj.docs.refresh")}
-          title={t("proj.docs.refresh")}
-        >
-          <RefreshCw size={16} className={state.kind === "loading" ? "animate-spin" : ""} aria-hidden />
-        </button>
-      </header>
+      {compact
+        ? <PaneHeader crumbs={crumbs} label={t("proj.docs.breadcrumbs")} actions={refreshButton} />
+        : (
+          <header className={`relative ${CARD_HEADER_CLASS}`}>
+            <Breadcrumbs crumbs={crumbs} label={t("proj.docs.breadcrumbs")} max={Infinity} className="font-semibold" />
+            {refreshButton}
+          </header>
+        )}
 
       <div className={fill ? "min-h-0 flex-1 overflow-y-auto" : undefined}>
       {state.kind === "loading" ? <DocumentationSkeleton label={t("proj.docs.loading")} />

@@ -200,6 +200,16 @@ html.peon-sidebar-resizing * {
     --session-files-pane-width: min(46rem, 45vw);
   }
 
+  /* The pane grows into a file and back with the transcript beside it, except
+     while the operator drags its edge. */
+  .session-files-pane {
+    transition: width 160ms ease;
+  }
+
+  html.peon-sidebar-resizing .session-files-pane {
+    transition: none;
+  }
+
   html.session-files-open .peon-main-pane {
     margin-right: var(--session-files-pane-width);
   }
@@ -218,6 +228,51 @@ html.peon-sidebar-resizing * {
   .session-scroll-control,
   .session-transcript-pane {
     transition: margin-right 160ms ease, right 160ms ease;
+  }
+}
+
+/* A side-pane view settles in as it is shown. Views the operator has visited
+   stay mounted and hidden, and an animation restarts when an element goes from
+   display:none to shown, so switching back replays it without a remount. */
+.session-pane-view:not([hidden]) {
+  animation: session-pane-view-in 160ms ease-out;
+}
+
+@keyframes session-pane-view-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* A tree row brought into view by a path crumb or a closed file flashes once,
+   so the eye lands on it. */
+[data-revealed] {
+  animation: tree-row-revealed 1.4s ease-out;
+}
+
+@keyframes tree-row-revealed {
+  0%, 35% {
+    background-color: color-mix(in srgb, var(--color-accent) 20%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent-deep) 70%, transparent);
+  }
+  100% { background-color: transparent; box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-pane-view:not([hidden]),
+  [data-revealed] {
+    animation: none;
+  }
+
+  [data-revealed] {
+    background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  }
+
+  .session-files-pane,
+  .peon-main-pane,
+  .session-composer,
+  .session-scroll-control,
+  .session-transcript-pane {
+    transition: none;
   }
 }
 

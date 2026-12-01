@@ -149,17 +149,38 @@ the web ones in `file_link_transformer.dart`; change both together.
 On a wide viewport (`lg`, 1024px and up) a file opened from a session — a
 transcript link, a path in backticks, a tree row, an agent's preview event —
 opens in the session side pane, the one that holds the Files and Docs tabs,
-so the chat stays readable beside it. The pane opens for it even when it was
-closed, keeps a separate remembered width for files (wider by default, since a
-file needs more room than a tree), and goes back to whatever it showed before
-when the file is closed. Clicking a pane tab gives the pane back to that tab.
-Project files and session artifacts take turns: opening one closes the other.
-Below the breakpoint there is no pane, and files open over the page as before.
+so the chat stays readable beside it. Below the breakpoint there is no pane,
+and files open over the page.
 
-The chat stays clickable beside a docked file, so another file can be asked
-for while this one holds a draft. `ProjectFilePreviewModal` keeps showing
-the current file and asks the same three-answer question before switching;
-staying hands the selection back to the caller through `onKeep`.
+The pane is one frame with three views — Files, Docs, and the open file —
+under one header. `PaneHeader` (`shared/PaneHeader.tsx`) is that header: a
+breadcrumb path on the left, the view's actions on the right, the middle of a
+long path collapsed to `…`. Moving between views changes the path, not the
+frame. An open project file reads `Project › docs › features › brd.md`; a
+folder crumb shows the Files view with that folder opened, scrolled to and
+flashed once (`TreeReveal` on `ProjectFileTree`), and `Project` shows the tree
+from the top. Closing the file returns to its row in the tree, which stays
+marked. A session artifact outside the project wears the same header, with
+crumbs that lead nowhere.
+
+Ownership is split so none of this sprawls:
+
+- `SessionSidePane` is layout only: the frame, the resize handle, which view
+  shows. Visited views stay mounted and hidden, so the tree comes back as it
+  was left, scrolled and expanded. The pane keeps a separate remembered width
+  for files (wider by default) and animates between the two.
+- `SessionOverlays` owns the previews: it builds the file view, holds the
+  tree reveal, and renders the narrow-viewport fallback.
+- `PeonSessionDetail` owns which tab is shown and whether the pane is open;
+  a tab click gives the pane back to that tab. Project files and session
+  artifacts take turns: opening one closes the other.
+- `ProjectFilePreview` (`projects/ProjectFilePreview.tsx`) is one file, read
+  and edited, in `modal` or `pane` chrome.
+
+Every way out of a draft asks the same three-answer question first: the close
+button, a crumb, a pane tab (through `fileLeaveGuardRef`), and another file
+asked for from the still-clickable chat. Declining a switch hands the
+selection back to the caller through `onKeep`.
 
 ## Attachment paths
 
@@ -177,11 +198,11 @@ in the same top-right corner. Saving is the ordinary project upload — `PUT` of
 the draft over the same path — so it inherits the atomic commit, the size cap
 and the refusals every other write has.
 
-The same editor is in the preview modal a chat opens
-(`ProjectFilePreviewModal`): *Edit* sits in the title bar beside download and
-close, and becomes *Save* with *Cancel*/*Done* beside it while editing. The
-modal is one file rather than a pane over a tree, so closing it — the X, the
-backdrop, a failed save — is the moment a draft has to be asked about, and it
+The same editor is in the file a chat opens (`ProjectFilePreview`, in the
+side pane or as a modal): *Edit* sits in the title bar beside download and
+close, and becomes *Save* with *Cancel*/*Done* beside it while editing. It
+is one file rather than a pane over a tree, so leaving it — the X, the
+backdrop, a crumb, a tab, a failed save — is the moment a draft has to be asked about, and it
 asks with the same three-answer `UnsavedChangesDialog` the Files page uses when
 another file is opened. Which files may be written is not the surface's
 opinion: `fileWriteBase` answers with the project route that takes the `PUT`,

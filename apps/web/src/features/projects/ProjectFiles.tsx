@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, Check, Copy, Download, ExternalLink, Folder, FolderOpen, FolderUp, LoaderCircle, Pencil, RefreshCw, Save, Trash2, Upload, X } from "lucide-react";
+import { ChevronRight, Check, Copy, Download, ExternalLink, Folder, FolderOpen, FolderUp, LoaderCircle, RefreshCw, Trash2, Upload } from "lucide-react";
 import { ApiError } from "../../shared/api";
 import { useSingleFlight } from "../../shared/useSingleFlight";
 import { useT } from "../../shared/i18n";
-import { toolbarItemClass } from "../../shared/ui";
 import { ConfirmationDialog } from "../../shared/ui";
-import { CodeEditor } from "./CodeEditor";
-import { canEditFile, useFileEditor } from "./fileEditing";
 import { FileTypeIcon } from "./FileTypeIcon";
-import { FileDownloadButton, FileView, useFileContent } from "./FileView";
-import { fileDownloadUrl, fileName, fileWriteBase, formatFileSize, type FileSource } from "./fileLinks";
-import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
+import { fileDownloadUrl, fileName, formatFileSize, type FileSource } from "./fileLinks";
 import { baseName, parentPath, type DraggedEntry, type PendingUpload } from "./fileTransfers";
 import { useFileTreeDnd } from "./useFileTreeDnd";
 import { requestProjectDirectory, refreshProjectDirectory, type ProjectFileEntry } from "./projectDirectoryListing";
@@ -62,7 +57,25 @@ export function fileMenuItemCount(kind: "file" | "dir", path: string, allowUploa
   return 1 + (allowUpload ? 2 : 0) + (path ? 1 : 0);
 }
 
-export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, activePath, onOpenFile, onFileMoved, onFileDeleted, refreshRevision = 0, allowUpload = false, className = "" }: {
+// A place in the tree to bring into view: its folders are opened, the row is
+// scrolled to and flashes once. A new nonce repeats the same request.
+export interface TreeReveal {
+  path: string;
+  kind: "dir" | "file";
+  nonce: number;
+}
+
+const REVEAL_FLASH_MS = 1400;
+
+// The folders that must be open for a path's row to exist; a folder itself is
+// opened too, so revealing it shows what is inside.
+export function revealFolders(reveal: Pick<TreeReveal, "path" | "kind">): string[] {
+  const segments = reveal.path.split("/").filter(Boolean);
+  const folders = segments.map((_, index) => segments.slice(0, index + 1).join("/"));
+  return reveal.kind === "dir" ? folders : folders.slice(0, -1);
+}
+
+export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, activePath, onOpenFile, onFileMoved, onFileDeleted, refreshRevision = 0, allowUpload = false, reveal = null, className = "" }: {
   filesBase: string;
   peonId: string;
   projectKey: string;
@@ -77,10 +90,13 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
   // an agent turn finishes). Expanded folders are revalidated in place.
   refreshRevision?: number;
   allowUpload?: boolean;
+  reveal?: TreeReveal | null;
   className?: string;
 }) {
   const t = useT();
   const treeRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [flash, setFlash] = useState<{ path: string; nonce: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<FileMenuState | null>(null);
   const [copied, setCopied] = useState(false);
@@ -213,6 +229,49 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshRevision]);
 
+  // Folders already read are opened straight away; the rest are read in order,
+  // root first, so each row exists before its children are asked for.
+  const directoriesRef = useRef(directories);
+  directoriesRef.current = directories;
+  useEffect(() => {
+    if (!reveal) return;
+    let cancelled = false;
+    void (async () => {
+      const folders = revealFolders(reveal);
+      for (const folder of folders) {
+        if (!directoriesRef.current[folder]) await load(folder);
+        if (cancelled) return;
+      }
+      setExpanded((current) => {
+        const next = new Set(current);
+        for (const folder of folders) next.add(folder);
+        return next;
+      });
+      setFlash({ path: reveal.path, nonce: reveal.nonce });
+    })();
+    return () => { cancelled = true; };
+    // A reveal is a request, and its nonce is what makes it a new one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reveal?.nonce]);
+
+  useEffect(() => {
+    if (!flash) return;
+    const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const frame = requestAnimationFrame(() => {
+      if (!flash.path) {
+        scrollRef.current?.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+        return;
+      }
+      const row = scrollRef.current?.querySelector<HTMLElement>(`[data-tree-path="${CSS.escape(flash.path)}"]`);
+      row?.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" });
+    });
+    const timer = window.setTimeout(() => setFlash((current) => current?.nonce === flash.nonce ? null : current), REVEAL_FLASH_MS);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [flash]);
+
   const toggle = async (path: string) => {
     if (expanded.has(path)) {
       setExpanded((current) => {
@@ -255,6 +314,8 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
               openMenu(directory ? "dir" : "file", fullPath, entry.size, event.clientX, event.clientY);
             }}
             disabled={loading}
+            data-tree-path={fullPath}
+            data-revealed={flash?.path === fullPath ? "" : undefined}
             // A folder both carries (it can be dragged elsewhere) and receives
             // (uploads and moves land in it); a file only carries.
             {...transfers.dragHandleProps(dragged)}
@@ -285,6 +346,7 @@ export function ProjectFileTree({ peonId, projectKey, filesBase, sourceFor, acti
         <button type="button" onClick={() => void refreshExpanded()}>{t("proj.files.refresh")}</button>
       </div>}
       <div
+        ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto p-1.5"
         // A row that opened its own menu has already claimed the event; the
         // empty space around the rows stands for the project root.
@@ -452,149 +514,3 @@ function FileTreeLoader({ depth, label }: { depth: number; label: string }) {
   );
 }
 
-// A title-bar action: the same height and corner as the download and close
-// buttons beside it, so the row reads as one set of controls rather than a
-// button dropped into a header.
-const MODAL_ACTION = toolbarItemClass();
-const MODAL_ACTION_PRIMARY = toolbarItemClass(true);
-
-interface ShownFile {
-  source: FileSource;
-  path: string;
-  size?: number;
-  viewerUrl?: string;
-}
-
-export function ProjectFilePreviewModal({ writable = true, docked = false, onSaved, onKeep, onClose, ...requested }: ShownFile & {
-  // Rendered inside a side pane that already owns the frame, instead of as a
-  // window over the page.
-  docked?: boolean;
-  // Whether the surface that opened the modal may write this file back. The
-  // gate still refuses anything the editor cannot represent, and a source with
-  // no write route is never editable whatever this says.
-  writable?: boolean;
-  onSaved?: () => void;
-  // The operator chose to stay on the file shown rather than leave its draft
-  // for the one just requested; the caller points its selection back at it.
-  onKeep?: (shown: ShownFile) => void;
-  onClose: () => void;
-}) {
-  const t = useT();
-  // Docked beside a live transcript, another file can be asked for while this
-  // one holds a draft. The request waits for an answer instead of silently
-  // throwing the draft away. `viewerUrl` is the address a transcript link was
-  // written with, kept because it carries the anchor the bytes URL drops.
-  const [shown, setShown] = useState<ShownFile>(requested);
-  const [pending, setPending] = useState<ShownFile | null>(null);
-  const { source, path, size, viewerUrl } = shown;
-  const [revision, setRevision] = useState(0);
-  // An HTML file renders as a page here the way it does in every other pane —
-  // the shared renderer owns that now. A link clicked in a transcript still
-  // hands over the address it was written with, so an anchor survives.
-  const content = useFileContent({ source, size, fallback: "text", revision, previewUrl: viewerUrl });
-  const writeBase = fileWriteBase(source);
-  const editable = canEditFile(content.kind, writable && !!writeBase, content.text !== undefined);
-  const editor = useFileEditor({
-    filesBase: writeBase ?? "",
-    path,
-    original: content.text,
-    originalPath: content.path,
-    editable,
-    // What is on disk is no longer what was read, so the viewer reads again
-    // rather than rendering the draft it happens to still hold.
-    onSaved: () => {
-      setRevision((current) => current + 1);
-      onSaved?.();
-    },
-  });
-  // Closing the window is the one way out of this editor, so a draft has to be
-  // asked about here the way the Files page asks when another file is opened.
-  const [confirmClose, setConfirmClose] = useState(false);
-  const requestClose = () => editor.dirty ? setConfirmClose(true) : onClose();
-  const requestedKey = `${requested.path}\n${requested.viewerUrl ?? ""}\n${JSON.stringify(requested.source)}`;
-  const shownKey = `${path}\n${viewerUrl ?? ""}\n${JSON.stringify(source)}`;
-  const dirtyRef = useRef(editor.dirty);
-  dirtyRef.current = editor.dirty;
-  useEffect(() => {
-    if (requestedKey === shownKey) return setPending(null);
-    if (dirtyRef.current) setPending(requested);
-    else setShown(requested);
-    // `requested` is a fresh object every render; its key is what changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestedKey]);
-
-  const preview = (
-      <section
-        role={docked ? "region" : "dialog"}
-        aria-modal={docked ? undefined : true}
-        aria-label={path}
-        className={docked
-          ? "relative flex min-h-0 flex-1 flex-col overflow-hidden"
-          : "relative flex h-[min(88vh,56rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-edge-strong/80 bg-surface/95 shadow-[0_28px_90px_rgba(0,0,0,0.65),0_0_0_1px_rgba(149,201,103,0.04)]"}
-      >
-        {!docked && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-accent/45 to-transparent" />}
-        <header className={`flex items-center gap-1 border-b border-edge bg-surface-raised/70 py-2.5 ${docked ? "pl-4 pr-2" : "px-4"}`}>
-          <FileTypeIcon name={path} size={16} />
-          <span className="ml-1 min-w-0 flex-1 truncate font-mono text-xs text-ink-muted" title={path}>{path}</span>
-          {/* Unsaved work is said in the title bar, where the operator is
-              looking when they reach for the close button. */}
-          {editor.dirty && <span className="flex-none rounded-full bg-warning/15 px-2 py-0.5 font-display text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-warning-strong">{t("file.unsaved")}</span>}
-          {editor.editing ? <>
-            <button type="button" className={MODAL_ACTION} onClick={editor.close} disabled={editor.saving}>{t(editor.dirty ? "action.cancel" : "file.closeEditor")}</button>
-            <button type="button" className={MODAL_ACTION_PRIMARY} title={t("file.saveShortcut")} onClick={() => void editor.save()} disabled={!editor.dirty || editor.saving}>
-              {editor.saving ? <LoaderCircle size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />}
-              {editor.saving ? t("file.saving") : t("file.save")}
-            </button>
-          </> : editable && (
-            <button type="button" className={MODAL_ACTION} onClick={editor.open}>
-              <Pencil size={16} aria-hidden />
-              {t("file.edit")}
-            </button>
-          )}
-          <FileDownloadButton source={source} />
-          <button type="button" onClick={requestClose} className={toolbarItemClass(false, true)} aria-label={t("session.preview.close")}><X size={16} /></button>
-        </header>
-        {editor.error && <p role="alert" className="flex-none border-b border-danger/35 bg-danger/10 px-4 py-2 font-mono text-[0.68rem] text-danger">{editor.error}</p>}
-        <div className="min-h-0 flex-1 overflow-auto">
-          {editor.editing
-            ? <CodeEditor value={editor.draft ?? ""} onChange={editor.setDraft} label={path} />
-            : <FileView content={content} />}
-        </div>
-      </section>
-  );
-  // The dialog portals itself, so it is a window over the page in either form.
-  const closeQuestion = confirmClose && (
-        <UnsavedChangesDialog
-          name={path}
-          error={editor.error}
-          saving={editor.saving}
-          onCancel={() => setConfirmClose(false)}
-          onDiscard={() => { editor.discard(); onClose(); }}
-          // A refused save keeps the question open with its error rather than
-          // closing the window over the work it failed to write.
-          onSave={() => void editor.save().then((saved) => saved && onClose())}
-        />
-  );
-  const switchQuestion = pending && !confirmClose && (
-        <UnsavedChangesDialog
-          name={path}
-          error={editor.error}
-          saving={editor.saving}
-          onCancel={() => { setPending(null); onKeep?.(shown); }}
-          onDiscard={() => { editor.discard(); setShown(pending); setPending(null); }}
-          onSave={() => void editor.save().then((saved) => {
-            if (!saved) return;
-            setShown(pending);
-            setPending(null);
-          })}
-        />
-  );
-  if (docked) return <>{preview}{closeQuestion}{switchQuestion}</>;
-  return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[radial-gradient(circle_at_50%_18%,rgba(149,201,103,0.08),transparent_38%),rgba(2,4,3,0.82)] p-4 backdrop-blur-md" onMouseDown={(event) => event.target === event.currentTarget && requestClose()}>
-      {preview}
-      {closeQuestion}
-    </div>,
-    document.body,
-  );
-}
