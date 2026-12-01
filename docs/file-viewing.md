@@ -129,10 +129,12 @@ assistant message a code span that names a file is a link too (OVSR-621). It is
 rewritten into a link around the same code span — it still looks like code —
 and then routed exactly like a written link. A code span is not a link, so the
 test is stricter: `inlineCodeFilePath` wants no spaces or code punctuation, a
-final extension containing a letter, and for a bare name with no folder, an
-extension from a list of real file types, because `config.auth` reads exactly
-like `config.json`. `/api/v1/sessions`, `react-dom/server`, `item.text` and
-`v1.2.3` stay code. A code span inside a link or a code block is left alone,
+final extension containing a letter, and at least one folder. A bare
+`RichText.tsx` is how an agent abbreviates a file it named in full earlier;
+resolved against the project root it opened *file not found*, so bare names
+stay code, as do `/api/v1/sessions`, `react-dom/server`, `item.text` and
+`v1.2.3`. A linked code span drops its code box and reads as part of the
+sentence, in the link colour with a dotted underline. A code span inside a link or a code block is left alone,
 and the rewrite runs only where `Markdown` has an `onOpenFile`, so elsewhere a
 relative path is never turned into an href against the current route.
 

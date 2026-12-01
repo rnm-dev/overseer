@@ -119,7 +119,6 @@ void main() {
         'apps/web/src/shared/RichText.tsx:74',
         'apps/web/src/shared/RichText.tsx',
       ),
-      ('README.md', 'README.md'),
       ('/rnm/overseer/docs/index.md', '/rnm/overseer/docs/index.md'),
       (r'C:\work\site\index.html', r'C:\work\site\index.html'),
       ('file:///home/peon/out/report.html', '/home/peon/out/report.html'),
@@ -131,6 +130,8 @@ void main() {
   test('code that only resembles a path stays code', () {
     for (final code in [
       'npm',
+      'RichText.tsx',
+      'README.md',
       'item.text',
       'config.auth',
       'foo.bar()',

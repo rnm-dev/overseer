@@ -54,18 +54,11 @@ export function isRelativeFilePath(path: string): boolean {
 // Inline code is not a link, so it is held to a stricter test than one: an agent
 // writes `docs/features/brd.md` meaning the file, but it also writes `item.text`,
 // `/api/v1/sessions` and `react-dom/server` meaning anything but. The name must
-// end in an extension that has a letter in it, and a bare name with no folder
-// must end in an extension files actually carry, because `config.auth` reads
-// exactly like `config.json`.
+// end in an extension that has a letter in it, and must sit in a folder: a bare
+// `RichText.tsx` is how an agent abbreviates a file it named in full earlier,
+// and resolved against the project root it is a file that is not there.
 const INLINE_CODE_PATH_CHARS = /^[^\s`'"()<>{}[\]|;,*?$!=&^]+$/;
 const FILE_EXTENSION = /[^/\\.]\.([a-zA-Z0-9_-]*[a-zA-Z][a-zA-Z0-9_-]*)$/;
-const BARE_NAME_EXTENSIONS = new Set([
-  "md", "mdx", "txt", "rst", "adoc", "json", "jsonl", "yaml", "yml", "toml", "ini", "cfg", "conf", "env", "lock", "log",
-  "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "dart", "py", "rb", "go", "rs", "java", "kt", "kts", "swift",
-  "c", "h", "cc", "cpp", "hpp", "cs", "php", "lua", "sh", "bash", "zsh", "ps1", "sql", "graphql", "proto",
-  "html", "htm", "css", "scss", "sass", "less", "vue", "svelte", "xml", "svg", "csv", "tsv",
-  "png", "jpg", "jpeg", "gif", "webp", "pdf", "docx", "xlsx", "pptx", "zip", "gradle", "plist", "dockerfile",
-]);
 
 export function inlineCodeFilePath(code: string): string | null {
   const text = code.trim();
@@ -73,10 +66,8 @@ export function inlineCodeFilePath(code: string): string | null {
   const path = localFilePath(text) ?? relativeFilePath(text);
   if (!path) return null;
   const name = path.split(/[/\\]/).pop() ?? "";
-  const extension = FILE_EXTENSION.exec(name)?.[1]?.toLowerCase();
-  if (!extension) return null;
-  const bare = !/[/\\]/.test(path) && !text.startsWith("file://");
-  return bare && !BARE_NAME_EXTENSIONS.has(extension) ? null : path;
+  if (!FILE_EXTENSION.test(name) || !/[/\\]/.test(path)) return null;
+  return path;
 }
 
 // The file a relative link names, without its query, fragment or position. The

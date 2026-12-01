@@ -109,8 +109,9 @@ class FileLinkTransformer {
   /// Inline code is not a link, so it is held to a stricter test than one: an
   /// agent writes `docs/features/brd.md` meaning the file, but also
   /// `item.text`, `/api/v1/sessions` and `react-dom/server` meaning anything
-  /// but. The name must end in an extension with a letter in it, and a bare
-  /// name with no folder must end in one files actually carry. Mirrors
+  /// but. The name must end in an extension with a letter in it and sit in a
+  /// folder: a bare `RichText.tsx` abbreviates a file named in full earlier,
+  /// and against the project root it is not there. Mirrors
   /// `inlineCodeFilePath` in the web client.
   String? inlineCodeFilePath(String code) {
     final text = code.trim();
@@ -122,11 +123,8 @@ class FileLinkTransformer {
     final path = localFilePath(text) ?? relativeFilePath(text);
     if (path == null) return null;
     final name = path.split(RegExp(r'[/\\]')).last;
-    final extension = _fileExtension.firstMatch(name)?.group(1)?.toLowerCase();
-    if (extension == null) return null;
-    final bare =
-        !path.contains(RegExp(r'[/\\]')) && !text.startsWith('file://');
-    return bare && !_bareNameExtensions.contains(extension) ? null : path;
+    if (!_fileExtension.hasMatch(name)) return null;
+    return path.contains(RegExp(r'[/\\]')) ? path : null;
   }
 }
 
@@ -158,16 +156,6 @@ final _inlineCodePathChars = RegExp(r'''^[^\s`'"()<>{}\[\]|;,*?$!=&^]+$''');
 final _fileExtension = RegExp(
   r'[^/\\.]\.([a-zA-Z0-9_-]*[a-zA-Z][a-zA-Z0-9_-]*)$',
 );
-const _bareNameExtensions = {
-  'md', 'mdx', 'txt', 'rst', 'adoc', 'json', 'jsonl', 'yaml', 'yml', 'toml', //
-  'ini', 'cfg', 'conf', 'env', 'lock', 'log', 'ts', 'tsx', 'mts', 'cts', 'js',
-  'jsx', 'mjs', 'cjs', 'dart', 'py', 'rb', 'go', 'rs', 'java', 'kt', 'kts',
-  'swift', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'php', 'lua', 'sh', 'bash',
-  'zsh', 'ps1', 'sql', 'graphql', 'proto', 'html', 'htm', 'css', 'scss',
-  'sass', 'less', 'vue', 'svelte', 'xml', 'svg', 'csv', 'tsv', 'png', 'jpg',
-  'jpeg', 'gif', 'webp', 'pdf', 'docx', 'xlsx', 'pptx', 'zip', 'gradle',
-  'plist', 'dockerfile',
-};
 
 ({String path, String suffix}) _splitSuffix(String value) {
   final index = value.indexOf(RegExp(r'[?#]'));

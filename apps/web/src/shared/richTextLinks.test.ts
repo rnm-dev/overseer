@@ -75,7 +75,6 @@ test("a file named in backticks opens the file, still looking like code", () => 
   for (const [code, path] of [
     ["docs/features/brd.md", "docs/features/brd.md"],
     ["apps/web/src/shared/RichText.tsx:74", "apps/web/src/shared/RichText.tsx"],
-    ["README.md", "README.md"],
     ["/rnm/overseer/docs/index.md", "/rnm/overseer/docs/index.md"],
     ["C:\\work\\site\\index.html", "C:\\work\\site\\index.html"],
     ["file:///home/peon/out/report.html", "/home/peon/out/report.html"],
@@ -89,7 +88,7 @@ test("a file named in backticks opens the file, still looking like code", () => 
 
 test("code that only resembles a path stays code", () => {
   for (const code of [
-    "npm", "item.text", "config.auth", "foo.bar()", "v1.2.3", "/api/v1/sessions", "react-dom/server",
+    "npm", "RichText.tsx", "README.md", "item.text", "config.auth", "foo.bar()", "v1.2.3", "/api/v1/sessions", "react-dom/server",
     "node:fs", "https://example.com/a.md", "example.com/a.html", "docs/../secret.md", "my file.md", "a/b",
   ]) {
     assert.equal(inlineCodeFilePath(code), null, code);
