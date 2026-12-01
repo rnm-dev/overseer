@@ -124,6 +124,24 @@ the library's sanitizer, and an emptied link is rendered as plain text. Tests
 must render `<Markdown>` rather than call the path helpers alone, because the
 helpers were correct the whole time this was broken.
 
+Agents name a file in backticks far more often than they link it, so in an
+assistant message a code span that names a file is a link too (OVSR-621). It is
+rewritten into a link around the same code span — it still looks like code —
+and then routed exactly like a written link. A code span is not a link, so the
+test is stricter: `inlineCodeFilePath` wants no spaces or code punctuation, a
+final extension containing a letter, and for a bare name with no folder, an
+extension from a list of real file types, because `config.auth` reads exactly
+like `config.json`. `/api/v1/sessions`, `react-dom/server`, `item.text` and
+`v1.2.3` stay code. A code span inside a link or a code block is left alone,
+and the rewrite runs only where `Markdown` has an `onOpenFile`, so elsewhere a
+relative path is never turned into an href against the current route.
+
+The Flutter client does the same through `AppMarkdown(codeSpanFilePath:)`, a
+custom inline syntax that runs before the default code syntax, and its
+transcript link handler now accepts relative paths. Inside a project they mean
+the project root; without one, the session's directory. The Dart rules mirror
+the web ones in `file_link_transformer.dart`; change both together.
+
 ## Attachment paths
 
 Transcript attachments may contain absolute Peon paths while `/files/...` is

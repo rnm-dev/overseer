@@ -919,7 +919,11 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage>
       }
     }
 
-    final localPath = transformer.localFilePath(target);
+    // Outside a project a relative path still names a file: Peon resolves it
+    // against the session's directory.
+    final localPath =
+        transformer.localFilePath(target) ??
+        transformer.relativeFilePath(target);
     if (localPath != null) {
       if (!mounted) return;
       await Navigator.of(context).push(

@@ -7,6 +7,7 @@ import '../../../shared/widgets/app_markdown.dart';
 import '../../../l10n/l10n.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../settings/domain/tool_display_mode.dart';
+import '../domain/file_link_transformer.dart';
 import '../domain/session_models.dart';
 import 'tool_details_bottom_sheet.dart';
 import 'selected_text_reply_selection_area.dart';
@@ -462,6 +463,7 @@ class _AssistantText extends StatelessWidget {
             key: Key('transcript-markdown-${item.key}'),
             data: item.text,
             onTapLink: onOpenLink,
+            codeSpanFilePath: const FileLinkTransformer().inlineCodeFilePath,
             textStyle: AppTypography.chatMessage(
               color: colors.onSurface,
               height: 1.55,

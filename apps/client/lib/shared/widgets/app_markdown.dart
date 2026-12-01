@@ -14,6 +14,7 @@ class AppMarkdown extends StatelessWidget {
     required this.textStyle,
     this.selectable = true,
     this.onTapLink,
+    this.codeSpanFilePath,
   });
 
   final String data;
@@ -21,11 +22,21 @@ class AppMarkdown extends StatelessWidget {
   final bool selectable;
   final ValueChanged<String>? onTapLink;
 
+  /// Names the file a code span refers to, or null when it is just code. When
+  /// set, a code span that names a file — `docs/features/brd.md` — becomes a
+  /// link to it, routed through [onTapLink] like any written link. Only for
+  /// surfaces whose link handler opens files.
+  final String? Function(String code)? codeSpanFilePath;
+
   @override
   Widget build(BuildContext context) {
+    final filePath = codeSpanFilePath;
     return MarkdownBody(
       data: data,
       selectable: selectable,
+      inlineSyntaxes: filePath != null && onTapLink != null
+          ? [_FileCodeSpanSyntax(filePath)]
+          : null,
       styleSheet: _messageStyleSheet(context, textStyle),
       onTapLink: onTapLink == null
           ? null
@@ -35,6 +46,57 @@ class AppMarkdown extends StatelessWidget {
               }
             },
     );
+  }
+}
+
+/// Agents name a file in backticks far more often than they link it. This
+/// claims a single-backtick code span whose text names a file and emits a link
+/// around the same code span, so it keeps its look and goes through exactly
+/// the routing a written link does. Anything else is left to the default code
+/// syntax, which runs after custom ones.
+class _FileCodeSpanSyntax extends md.InlineSyntax {
+  _FileCodeSpanSyntax(this.filePath)
+    : super(r'`([^`\n]+)`', startCharacter: 0x60);
+
+  final String? Function(String code) filePath;
+
+  @override
+  bool tryMatch(md.InlineParser parser, [int? startMatchPos]) {
+    final start = startMatchPos ?? parser.pos;
+    final source = parser.source;
+    if (start >= source.length || source.codeUnitAt(start) != 0x60) {
+      return false;
+    }
+    // Part of a longer backtick run: the default syntax owns it.
+    if (start > 0 && source.codeUnitAt(start - 1) == 0x60) return false;
+    final match = pattern.matchAsPrefix(source, start);
+    if (match == null) return false;
+    final end = match.end;
+    if (end < source.length && source.codeUnitAt(end) == 0x60) return false;
+    if (filePath(match[1]!) == null) return false;
+    if (_insideLinkLabel(source, start, end)) return false;
+    return super.tryMatch(parser, startMatchPos);
+  }
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    final code = match[1]!;
+    parser.addNode(
+      md.Element('a', [md.Element.text('code', code)])
+        ..attributes['href'] = code.trim(),
+    );
+    return true;
+  }
+
+  // A code span already inside [label](href) stays code: the link it sits in
+  // is the one the operator means.
+  static bool _insideLinkLabel(String source, int start, int end) {
+    final before = source.substring(0, start);
+    if (before.lastIndexOf('[') <= before.lastIndexOf(']')) return false;
+    final close = source.indexOf(']', end);
+    if (close < 0) return false;
+    final next = close + 1 < source.length ? source[close + 1] : '';
+    return next == '(' || next == '[';
   }
 }
 

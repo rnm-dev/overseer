@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { localFilePath, relativeFilePath } from "./localFileLinks";
+import { inlineCodeFilePath, localFilePath, relativeFilePath } from "./localFileLinks";
 import { Markdown } from "./RichText";
 
 const link = (source: string, props: Partial<Parameters<typeof Markdown>[0]> = {}) =>
@@ -69,6 +69,46 @@ test("every way an agent links a file reaches the file, not a new tab", () => {
 test("an address the sanitizer refuses is shown as text, never opened", () => {
   assert.equal(link("[x](javascript:alert(1))", { onOpenFile: () => {} }), "<span>x</span>");
   assert.equal(link("[x](sandbox:/mnt/data/a.csv)", { onOpenFile: () => {} }), "<span>x</span>");
+});
+
+test("a file named in backticks opens the file, still looking like code", () => {
+  for (const [code, path] of [
+    ["docs/features/brd.md", "docs/features/brd.md"],
+    ["apps/web/src/shared/RichText.tsx:74", "apps/web/src/shared/RichText.tsx"],
+    ["README.md", "README.md"],
+    ["/rnm/overseer/docs/index.md", "/rnm/overseer/docs/index.md"],
+    ["C:\\work\\site\\index.html", "C:\\work\\site\\index.html"],
+    ["file:///home/peon/out/report.html", "/home/peon/out/report.html"],
+  ]) {
+    const markup = link(`I rewrote it: \`${code}\``, { onOpenFile: () => {} });
+    assert.match(markup, /<a href="[^"]+"><code class="markdown-inline-code">/, code);
+    assert.doesNotMatch(markup, /target="_blank"/, code);
+    assert.equal(inlineCodeFilePath(code), path, code);
+  }
+});
+
+test("code that only resembles a path stays code", () => {
+  for (const code of [
+    "npm", "item.text", "config.auth", "foo.bar()", "v1.2.3", "/api/v1/sessions", "react-dom/server",
+    "node:fs", "https://example.com/a.md", "example.com/a.html", "docs/../secret.md", "my file.md", "a/b",
+  ]) {
+    assert.equal(inlineCodeFilePath(code), null, code);
+    assert.doesNotMatch(link(`\`${code}\``, { onOpenFile: () => {} }), /<a /, code);
+  }
+});
+
+test("a path in backticks is left alone where nothing can open it, inside a link, and in a code block", () => {
+  assert.doesNotMatch(link("`docs/spec.md`"), /<a /);
+  assert.equal(
+    (link("[the `docs/spec.md` page](https://example.com/spec)", { onOpenFile: () => {} }).match(/<a /g) ?? []).length,
+    1,
+  );
+  assert.doesNotMatch(link("```\ndocs/spec.md\n```", { onOpenFile: () => {} }), /<a /);
+});
+
+test("a path in backticks is routed exactly like a written link", () => {
+  const viewer = (href: string) => (href === "docs/spec.md" ? "/view/p/q/docs/spec.md" : null);
+  assert.match(link("`docs/spec.md`", { onOpenFile: () => {}, transformLink: viewer }), /href="\/view\/p\/q\/docs\/spec\.md" target="_blank"/);
 });
 
 test("web links and fragments keep their ordinary behaviour", () => {

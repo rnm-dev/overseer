@@ -450,6 +450,9 @@ html.peon-sidebar-resizing * {
   font-family: var(--font-mono);
   font-size: var(--font-size-code-snippet);
 }
+/* A code span that names a file opens it, and has to say so. */
+.markdown-body a > .markdown-inline-code { color: var(--color-accent-strong); }
+.markdown-body a:hover > .markdown-inline-code { color: var(--color-ink); }
 .markdown-body pre,
 .code-view {
   overflow: auto;

@@ -1,7 +1,7 @@
 import { isValidElement, useCallback, useEffect, useMemo, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { gutterWidthCh, lineNumberText } from "./lineNumbers";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
-import { localFilePath, relativeFilePath } from "./localFileLinks";
+import { inlineCodeFilePath, localFilePath, relativeFilePath } from "./localFileLinks";
 import remarkGfm from "remark-gfm";
 import { MermaidDiagram } from "./MermaidDiagram";
 import hljs from "highlight.js/lib/core";
@@ -97,6 +97,28 @@ const baseMarkdownComponents: Components = {
   pre: MarkdownPre,
 };
 
+// The few mdast shapes the plugin below touches; the full types are a
+// transitive dependency this package does not declare.
+interface MdastNode { type: string; value?: string; url?: string; children?: MdastNode[] }
+
+// Agents name a file in backticks far more often than they link it: "I rewrote
+// the BRD: `docs/features/brd.md`". This turns such a code span into a link
+// around the same code span, so it keeps its look and then goes through exactly
+// the routing a written link does. Code already inside a link stays as it is.
+function remarkInlineCodeFileLinks() {
+  const visit = (node: MdastNode) => {
+    if (!node.children || node.type === "link" || node.type === "linkReference") return;
+    node.children = node.children.map((child) => {
+      if (child.type !== "inlineCode" || !child.value || !inlineCodeFilePath(child.value)) {
+        visit(child);
+        return child;
+      }
+      return { type: "link", url: child.value.trim(), children: [child] };
+    });
+  };
+  return (tree: MdastNode) => visit(tree);
+}
+
 export function Markdown({ source, className = "", onOpenFile, onOpenLink, transformLink }: {
   source: string;
   className?: string;
@@ -139,7 +161,9 @@ export function Markdown({ source, className = "", onOpenFile, onOpenLink, trans
   return (
     <div className={`markdown-body ${className}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        // Only where a file can be opened: elsewhere the link would be an
+        // ordinary href resolved against the current route.
+        remarkPlugins={onOpenFile ? [remarkGfm, remarkInlineCodeFileLinks] : [remarkGfm]}
         components={components}
         urlTransform={urlTransform}
         skipHtml
