@@ -144,6 +144,23 @@ transcript link handler now accepts relative paths. Inside a project they mean
 the project root; without one, the session's directory. The Dart rules mirror
 the web ones in `file_link_transformer.dart`; change both together.
 
+## Where a file opens in a session
+
+On a wide viewport (`lg`, 1024px and up) a file opened from a session — a
+transcript link, a path in backticks, a tree row, an agent's preview event —
+opens in the session side pane, the one that holds the Files and Docs tabs,
+so the chat stays readable beside it. The pane opens for it even when it was
+closed, keeps a separate remembered width for files (wider by default, since a
+file needs more room than a tree), and goes back to whatever it showed before
+when the file is closed. Clicking a pane tab gives the pane back to that tab.
+Project files and session artifacts take turns: opening one closes the other.
+Below the breakpoint there is no pane, and files open over the page as before.
+
+The chat stays clickable beside a docked file, so another file can be asked
+for while this one holds a draft. `ProjectFilePreviewModal` keeps showing
+the current file and asks the same three-answer question before switching;
+staying hands the selection back to the caller through `onKeep`.
+
 ## Attachment paths
 
 Transcript attachments may contain absolute Peon paths while `/files/...` is

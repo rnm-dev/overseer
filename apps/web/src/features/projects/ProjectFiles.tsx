@@ -458,21 +458,35 @@ function FileTreeLoader({ depth, label }: { depth: number; label: string }) {
 const MODAL_ACTION = toolbarItemClass();
 const MODAL_ACTION_PRIMARY = toolbarItemClass(true);
 
-export function ProjectFilePreviewModal({ source, path, size, viewerUrl, writable = true, onSaved, onClose }: {
+interface ShownFile {
   source: FileSource;
   path: string;
   size?: number;
-  // The address a transcript link was written with, kept because it carries
-  // the anchor or query the plain bytes URL would drop.
   viewerUrl?: string;
+}
+
+export function ProjectFilePreviewModal({ writable = true, docked = false, onSaved, onKeep, onClose, ...requested }: ShownFile & {
+  // Rendered inside a side pane that already owns the frame, instead of as a
+  // window over the page.
+  docked?: boolean;
   // Whether the surface that opened the modal may write this file back. The
   // gate still refuses anything the editor cannot represent, and a source with
   // no write route is never editable whatever this says.
   writable?: boolean;
   onSaved?: () => void;
+  // The operator chose to stay on the file shown rather than leave its draft
+  // for the one just requested; the caller points its selection back at it.
+  onKeep?: (shown: ShownFile) => void;
   onClose: () => void;
 }) {
   const t = useT();
+  // Docked beside a live transcript, another file can be asked for while this
+  // one holds a draft. The request waits for an answer instead of silently
+  // throwing the draft away. `viewerUrl` is the address a transcript link was
+  // written with, kept because it carries the anchor the bytes URL drops.
+  const [shown, setShown] = useState<ShownFile>(requested);
+  const [pending, setPending] = useState<ShownFile | null>(null);
+  const { source, path, size, viewerUrl } = shown;
   const [revision, setRevision] = useState(0);
   // An HTML file renders as a page here the way it does in every other pane —
   // the shared renderer owns that now. A link clicked in a transcript still
@@ -497,12 +511,29 @@ export function ProjectFilePreviewModal({ source, path, size, viewerUrl, writabl
   // asked about here the way the Files page asks when another file is opened.
   const [confirmClose, setConfirmClose] = useState(false);
   const requestClose = () => editor.dirty ? setConfirmClose(true) : onClose();
+  const requestedKey = `${requested.path}\n${requested.viewerUrl ?? ""}\n${JSON.stringify(requested.source)}`;
+  const shownKey = `${path}\n${viewerUrl ?? ""}\n${JSON.stringify(source)}`;
+  const dirtyRef = useRef(editor.dirty);
+  dirtyRef.current = editor.dirty;
+  useEffect(() => {
+    if (requestedKey === shownKey) return setPending(null);
+    if (dirtyRef.current) setPending(requested);
+    else setShown(requested);
+    // `requested` is a fresh object every render; its key is what changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedKey]);
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[radial-gradient(circle_at_50%_18%,rgba(149,201,103,0.08),transparent_38%),rgba(2,4,3,0.82)] p-4 backdrop-blur-md" onMouseDown={(event) => event.target === event.currentTarget && requestClose()}>
-      <section role="dialog" aria-modal="true" aria-label={path} className="relative flex h-[min(88vh,56rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-edge-strong/80 bg-surface/95 shadow-[0_28px_90px_rgba(0,0,0,0.65),0_0_0_1px_rgba(149,201,103,0.04)]">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-accent/45 to-transparent" />
-        <header className="flex items-center gap-1 border-b border-edge bg-surface-raised/70 px-4 py-2.5">
+  const preview = (
+      <section
+        role={docked ? "region" : "dialog"}
+        aria-modal={docked ? undefined : true}
+        aria-label={path}
+        className={docked
+          ? "relative flex min-h-0 flex-1 flex-col overflow-hidden"
+          : "relative flex h-[min(88vh,56rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-edge-strong/80 bg-surface/95 shadow-[0_28px_90px_rgba(0,0,0,0.65),0_0_0_1px_rgba(149,201,103,0.04)]"}
+      >
+        {!docked && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-accent/45 to-transparent" />}
+        <header className={`flex items-center gap-1 border-b border-edge bg-surface-raised/70 py-2.5 ${docked ? "pl-4 pr-2" : "px-4"}`}>
           <FileTypeIcon name={path} size={16} />
           <span className="ml-1 min-w-0 flex-1 truncate font-mono text-xs text-ink-muted" title={path}>{path}</span>
           {/* Unsaved work is said in the title bar, where the operator is
@@ -530,7 +561,9 @@ export function ProjectFilePreviewModal({ source, path, size, viewerUrl, writabl
             : <FileView content={content} />}
         </div>
       </section>
-      {confirmClose && (
+  );
+  // The dialog portals itself, so it is a window over the page in either form.
+  const closeQuestion = confirmClose && (
         <UnsavedChangesDialog
           name={path}
           error={editor.error}
@@ -541,7 +574,26 @@ export function ProjectFilePreviewModal({ source, path, size, viewerUrl, writabl
           // closing the window over the work it failed to write.
           onSave={() => void editor.save().then((saved) => saved && onClose())}
         />
-      )}
+  );
+  const switchQuestion = pending && !confirmClose && (
+        <UnsavedChangesDialog
+          name={path}
+          error={editor.error}
+          saving={editor.saving}
+          onCancel={() => { setPending(null); onKeep?.(shown); }}
+          onDiscard={() => { editor.discard(); setShown(pending); setPending(null); }}
+          onSave={() => void editor.save().then((saved) => {
+            if (!saved) return;
+            setShown(pending);
+            setPending(null);
+          })}
+        />
+  );
+  if (docked) return <>{preview}{closeQuestion}{switchQuestion}</>;
+  return createPortal(
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[radial-gradient(circle_at_50%_18%,rgba(149,201,103,0.08),transparent_38%),rgba(2,4,3,0.82)] p-4 backdrop-blur-md" onMouseDown={(event) => event.target === event.currentTarget && requestClose()}>
+      {preview}
+      {closeQuestion}
     </div>,
     document.body,
   );

@@ -12,21 +12,23 @@ import { useApiResource } from "../../shared/useApiResource";
 import type { ProjectDetail } from "../fleet/peonApi";
 
 const PANE_WIDTH_KEY = "overseer:session-pane:width";
+// A file being read wants more room than a tree, so the two widths are kept apart.
+const FILE_PANE_WIDTH_KEY = "overseer:session-pane:file-width";
 const PANE_MIN_WIDTH = 260;
 const PANE_MAX_WIDTH = 760;
 // Leave the transcript at least this much room beside the pane.
 const PANE_MIN_MAIN_WIDTH = 420;
 
-function savedPaneWidth(): number | null {
-  const value = Number(readStoredValue(PANE_WIDTH_KEY));
+function savedPaneWidth(storageKey: string): number | null {
+  const value = Number(readStoredValue(storageKey));
   return Number.isFinite(value) && value >= PANE_MIN_WIDTH && value <= PANE_MAX_WIDTH ? value : null;
 }
 
 // Drags the pane's left edge. The width is published as
 // --session-files-pane-width, which the transcript, composer and scroll
 // control already use to stay clear of the pane.
-function SessionPaneResizeHandle() {
-  const [width, setWidth] = useState(savedPaneWidth);
+function SessionPaneResizeHandle({ storageKey }: { storageKey: string }) {
+  const [width, setWidth] = useState(() => savedPaneWidth(storageKey));
   const [resizing, setResizing] = useState(false);
 
   useEffect(() => {
@@ -57,8 +59,8 @@ function SessionPaneResizeHandle() {
   }, [resizing]);
 
   useEffect(() => {
-    if (!resizing && width !== null) writeStoredValue(PANE_WIDTH_KEY, String(width));
-  }, [resizing, width]);
+    if (!resizing && width !== null) writeStoredValue(storageKey, String(width));
+  }, [resizing, storageKey, width]);
 
   const nudge = useCallback((change: number) => {
     setWidth((current) => {
@@ -113,6 +115,9 @@ interface Props {
   // Absent and not-yet-known are different states and must not read alike.
   projectKeyKnown: boolean;
   filesOpen: boolean;
+  // A file preview is shown in the side pane rather than over the transcript.
+  // False below the breakpoint, where the pane does not exist.
+  fileDocked: boolean;
   paneTab: SessionPaneTab;
   fileRefreshRevision: number;
   projectFilePreview: FilePreview | null;
@@ -128,23 +133,58 @@ interface Props {
 }
 
 export function SessionOverlays({
-  peonId, base, sid, projectKey, projectKeyKnown, filesOpen, paneTab, fileRefreshRevision, projectFilePreview, setProjectFilePreview,
+  peonId, base, sid, projectKey, projectKeyKnown, filesOpen, fileDocked, paneTab, fileRefreshRevision, projectFilePreview, setProjectFilePreview,
   attachmentPreview, setAttachmentPreview, sentAttachmentPreview,
   setSentAttachmentPreview, artifactPreview, setArtifactPreview,
   previewPinned, setPreviewPinned,
 }: Props) {
   const t = useT();
   const [localFileRefreshRevision, setLocalFileRefreshRevision] = useState(0);
+  // Only one file is shown at a time; the project file wins because opening one
+  // clears the session artifact (see PeonSessionDetail).
+  const projectFile = projectKey && projectFilePreview
+    ? (
+      <ProjectFilePreviewModal
+        source={{ kind: "project", base, projectKey, path: projectFilePreview.path }}
+        path={projectFilePreview.path}
+        size={projectFilePreview.size}
+        viewerUrl={projectFilePreview.viewerUrl}
+        docked={fileDocked}
+        onSaved={() => setLocalFileRefreshRevision((value) => value + 1)}
+        onKeep={(shown) => setProjectFilePreview((current) => current ? { ...current, path: shown.path, size: shown.size, viewerUrl: shown.viewerUrl } : current)}
+        onClose={() => setProjectFilePreview(null)}
+      />
+    )
+    : null;
+  const artifactFile = !projectFile && artifactPreview
+    ? (
+      <PreviewPanel
+        base={base}
+        sessionId={sid}
+        target={artifactPreview}
+        pinned={previewPinned}
+        onPinnedChange={setPreviewPinned}
+        onClose={() => {
+          setArtifactPreview(null);
+          setPreviewPinned(false);
+        }}
+        t={t}
+        docked={fileDocked}
+      />
+    )
+    : null;
+  const dockedFile = fileDocked ? projectFile ?? artifactFile : null;
   return (
     <>
-      {filesOpen && createPortal(
+      {(filesOpen || dockedFile) && createPortal(
         <aside
           className="session-files-pane fixed bottom-1 right-1 z-30 hidden min-h-0 flex-col overflow-hidden glass-panel lg:flex"
           style={{ top: "var(--fixed-pane-header-height, 49px)", width: "calc(var(--session-files-pane-width) - 0.5rem)" }}
-          aria-label={paneTab === "docs" ? t("session.tab.docs") : t("session.files.title")}
+          aria-label={dockedFile ? (projectFile ? projectFilePreview?.path : artifactPreview?.path) : paneTab === "docs" ? t("session.tab.docs") : t("session.files.title")}
         >
-          <SessionPaneResizeHandle />
-          {projectKey && paneTab === "docs" ? (
+          {/* Keyed so each mode reads and publishes its own remembered width. */}
+          <SessionPaneResizeHandle key={dockedFile ? "file" : "list"} storageKey={dockedFile ? FILE_PANE_WIDTH_KEY : PANE_WIDTH_KEY} />
+          {dockedFile ?? (projectKey && paneTab === "docs" ? (
             <SessionDocsPane base={base} projectKey={projectKey} />
           ) : projectKey ? (
             <ProjectFileTree
@@ -153,7 +193,10 @@ export function SessionOverlays({
               filesBase={`${base}/projects/${encodeURIComponent(projectKey)}/files`}
               sourceFor={(path) => ({ kind: "project", base, projectKey, path })}
               activePath={projectFilePreview?.path}
-              onOpenFile={(path, size) => setProjectFilePreview({ path, size })}
+              onOpenFile={(path, size) => {
+                setArtifactPreview(null);
+                setProjectFilePreview({ path, size });
+              }}
               onFileMoved={(source, destination) => setProjectFilePreview((current) => current?.path === source ? { ...current, path: destination } : current)}
               onFileDeleted={(path) => setProjectFilePreview((current) => current?.path === path ? null : current)}
               refreshRevision={fileRefreshRevision + localFileRefreshRevision}
@@ -164,7 +207,7 @@ export function SessionOverlays({
             <p className="p-3 font-mono text-xs leading-relaxed text-ink-faint">
               {t(projectKeyKnown ? "session.files.noProject" : "session.files.loading")}
             </p>
-          )}
+          ))}
         </aside>,
         document.body,
       )}
@@ -175,30 +218,8 @@ export function SessionOverlays({
         document.body,
       )}
       {sentAttachmentPreview && <AttachmentPreview base={base} attachment={sentAttachmentPreview} onClose={() => setSentAttachmentPreview(null)} />}
-      {artifactPreview && (
-        <PreviewPanel
-          base={base}
-          sessionId={sid}
-          target={artifactPreview}
-          pinned={previewPinned}
-          onPinnedChange={setPreviewPinned}
-          onClose={() => {
-            setArtifactPreview(null);
-            setPreviewPinned(false);
-          }}
-          t={t}
-        />
-      )}
-      {projectKey && projectFilePreview && (
-        <ProjectFilePreviewModal
-          source={{ kind: "project", base, projectKey, path: projectFilePreview.path }}
-          path={projectFilePreview.path}
-          size={projectFilePreview.size}
-          viewerUrl={projectFilePreview.viewerUrl}
-          onSaved={() => setLocalFileRefreshRevision((value) => value + 1)}
-          onClose={() => setProjectFilePreview(null)}
-        />
-      )}
+      {/* Below the breakpoint there is no pane: the file opens over the page. */}
+      {!fileDocked && (projectFile ?? artifactFile)}
     </>
   );
 }

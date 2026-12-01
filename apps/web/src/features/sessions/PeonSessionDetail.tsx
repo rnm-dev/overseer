@@ -58,6 +58,7 @@ import { useSessionRunState } from "./useSessionRunState";
 import { useSessionMetadata } from "./useSessionMetadata";
 import { useComposerMentions, useMentionPicker } from "./useComposerMentions";
 import { readStoredJson, readStoredValue, writeStoredValue } from "../../shared/storedValue";
+import { useMediaQuery } from "../../shared/useMediaQuery";
 import type { SessionPaneTab } from "./SessionHeader";
 import { clearComposerSelectionIfUnchanged, composerDraftKey, selectionAfterAcceptance, type ComposerSelectionDraft, useComposerSelectionDraft } from "./drafts";
 import { createContinuationSession, lastUnexecutedUserPrompt, sessionContinuationFailure, type SessionContinuationFailure } from "./sessionContinuationRecovery";
@@ -296,18 +297,29 @@ function PeonSessionDetailPage() {
   const [fileRefreshRevision, setFileRefreshRevision] = useState(0);
   useEffect(() => setProjectFilePreview(null), [sessionKey, projectKey]);
   useEffect(() => setFilesOpen(storedOpenFilePanes().has(filePanePageKey)), [filePanePageKey]);
-  useEffect(() => {
-    document.documentElement.classList.toggle("session-files-open", filesOpen);
-    return () => document.documentElement.classList.remove("session-files-open");
-  }, [filesOpen]);
+  // The side pane exists from this width up (`lg`); below it files open over the page.
+  const paneViewport = useMediaQuery("(min-width: 1024px)");
   const changeFilesOpen = useCallback((open: boolean) => {
     setFilesOpen(open);
     storeFilePaneState(filePanePageKey, open);
   }, [filePanePageKey]);
+  const closeFilePreview = useCallback(() => {
+    setProjectFilePreview(null);
+    setArtifactPreview(null);
+    setPreviewPinned(false);
+  }, []);
   // The side pane is one surface with tabs; which tab it shows is remembered
   // across sessions, while whether it is open stays per page.
   const [paneTab, setPaneTab] = useState<SessionPaneTab>(() => readStoredValue(PANE_TAB_STORAGE_KEY) === "docs" ? "docs" : "files");
   const selectPaneTab = useCallback((tab: SessionPaneTab) => {
+    // A file shown in the pane gives way to the tab the operator asked for.
+    if (paneViewport && (projectFilePreview || artifactPreview)) {
+      closeFilePreview();
+      setPaneTab(tab);
+      writeStoredValue(PANE_TAB_STORAGE_KEY, tab);
+      changeFilesOpen(true);
+      return;
+    }
     if (filesOpen && paneTab === tab) {
       changeFilesOpen(false);
       return;
@@ -315,7 +327,7 @@ function PeonSessionDetailPage() {
     setPaneTab(tab);
     writeStoredValue(PANE_TAB_STORAGE_KEY, tab);
     changeFilesOpen(true);
-  }, [changeFilesOpen, filesOpen, paneTab]);
+  }, [artifactPreview, changeFilesOpen, closeFilePreview, filesOpen, paneTab, paneViewport, projectFilePreview]);
   const previewPinnedRef = useRef(false);
   useEffect(() => { previewPinnedRef.current = previewPinned; }, [previewPinned]);
   const [composerNode, setComposerNode] = useState<HTMLDivElement | null>(null);
@@ -371,6 +383,7 @@ function PeonSessionDetailPage() {
     void refreshPluginInquiries();
   }, [refreshPluginInquiries]);
   const onPreview = useCallback((target: PreviewTarget) => {
+    setProjectFilePreview(null);
     setArtifactPreview(target);
   }, []);
   const {
@@ -633,11 +646,17 @@ function PeonSessionDetailPage() {
   // Keep callbacks stable so virtual transcript rows do not receive needless
   // prop changes on unrelated page state updates.
   const onOpenPreviewItem = useCallback(
-    (p: { path: string; author?: string; createdAt?: number }) => setArtifactPreview({ path: p.path, author: p.author, createdAt: p.createdAt }),
+    (p: { path: string; author?: string; createdAt?: number }) => {
+      setProjectFilePreview(null);
+      setArtifactPreview({ path: p.path, author: p.author, createdAt: p.createdAt });
+    },
     [],
   );
   const onOpenProjectFileItem = useCallback(
-    (path: string, viewerUrl: string) => setProjectFilePreview({ path, viewerUrl }),
+    (path: string, viewerUrl: string) => {
+      setArtifactPreview(null);
+      setProjectFilePreview({ path, viewerUrl });
+    },
     [],
   );
   const projectViewer = useMemo(
@@ -793,6 +812,15 @@ function PeonSessionDetailPage() {
     projectKey,
     selectedSession,
   );
+  // On a wide viewport an opened file lives in the side pane, so the chat
+  // stays readable beside it; the pane makes room the way the tree does.
+  const fileDocked = paneViewport && Boolean((headerIdentity.projectKey && projectFilePreview) || artifactPreview);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("session-files-open", filesOpen || fileDocked);
+    root.classList.toggle("session-file-docked", fileDocked);
+    return () => root.classList.remove("session-files-open", "session-file-docked");
+  }, [filesOpen, fileDocked]);
 
   return (
     <div className="session-transcript-pane fixed bottom-0 left-0 right-0 top-12 z-10 min-w-0 overflow-hidden md:left-[calc(var(--peon-sidebar-width)+0.5rem)] md:top-0" style={{ "--transcript-composer-height": `${composerHeight}px` } as CSSProperties}>
@@ -812,7 +840,8 @@ function PeonSessionDetailPage() {
           openingMessage={headerIdentity.openingMessage}
           turnTotal={turnTotal}
           usageSummary={usageSummary}
-          paneOpen={filesOpen}
+          // While a file fills the pane, no tab is the one being shown.
+          paneOpen={filesOpen && !fileDocked}
           paneTab={paneTab}
           selectPaneTab={selectPaneTab}
           confirmDelete={confirmDelete}
@@ -1057,6 +1086,7 @@ function PeonSessionDetailPage() {
         projectKey={headerIdentity.projectKey}
         projectKeyKnown={loadedMetadataKey === sessionKey || Boolean(selectedSession)}
         filesOpen={filesOpen}
+        fileDocked={fileDocked}
         paneTab={paneTab}
         fileRefreshRevision={fileRefreshRevision}
         projectFilePreview={projectFilePreview}

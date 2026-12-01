@@ -195,6 +195,11 @@ html.peon-sidebar-resizing * {
     --session-files-pane-width: 21.5rem;
   }
 
+  /* A file being read needs more room than a tree; the chat keeps the rest. */
+  html.session-file-docked {
+    --session-files-pane-width: min(46rem, 45vw);
+  }
+
   html.session-files-open .peon-main-pane {
     margin-right: var(--session-files-pane-width);
   }

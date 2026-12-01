@@ -64,8 +64,10 @@ function parseFrame(frame: string): { event: string | null; data: string } | nul
   return event === null && data.length === 0 ? null : { event, data: data.join("\n") };
 }
 
-export function PreviewPanel({ base, sessionId, target, pinned, onPinnedChange, onClose, t }: {
+export function PreviewPanel({ base, sessionId, target, pinned, onPinnedChange, onClose, t, docked = false }: {
   base: string;
+  // Rendered inside the session side pane instead of over the transcript.
+  docked?: boolean;
   sessionId: string;
   target: PreviewTarget;
   pinned: boolean;
@@ -220,8 +222,10 @@ export function PreviewPanel({ base, sessionId, target, pinned, onPinnedChange, 
     }
   }
 
-  return createPortal(
-    <aside className="fixed bottom-0 right-0 top-0 z-[45] flex w-full flex-col border-l border-edge-strong bg-surface shadow-2xl sm:w-[min(54rem,70vw)]">
+  const panel = (
+    <aside className={docked
+      ? "flex min-h-0 flex-1 flex-col"
+      : "fixed bottom-0 right-0 top-0 z-[45] flex w-full flex-col border-l border-edge-strong bg-surface shadow-2xl sm:w-[min(54rem,70vw)]"}>
       <header className="flex items-center gap-2 border-b border-edge px-3 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="truncate font-display text-sm font-semibold text-ink" title={target.path}>{displayName(target.path)}</div>
@@ -275,7 +279,7 @@ export function PreviewPanel({ base, sessionId, target, pinned, onPinnedChange, 
           </div>
         ) : null}
       </div>
-    </aside>,
-    document.body,
+    </aside>
   );
+  return docked ? panel : createPortal(panel, document.body);
 }
