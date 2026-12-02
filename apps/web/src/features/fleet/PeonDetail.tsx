@@ -554,7 +554,7 @@ export function PeonDetail() {
                     <Check size={12} aria-hidden className={projectFilter.length === 0 ? "" : "invisible"} />
                     {t("sidebar.projectFilter.all")}
                   </button>
-                  {visibleProjects(projects ?? []).map((project) => {
+                  {visibleProjects(projects ?? []).sort((left, right) => (left.name || left.key).localeCompare(right.name || right.key, undefined, { sensitivity: "base" })).map((project) => {
                     const checked = projectFilter.includes(project.key);
                     return (
                       <button
