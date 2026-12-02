@@ -143,11 +143,11 @@ export function getProjectSkills(base: string, key: string, request: ApiRequest 
 
 export const SESSION_PAGE_SIZE = 50;
 
-export function sessionListRequestPath(workspaceId: string, peonId: string, mode: "grouped" | "flat", projectLimit: number, offset: number): string {
+export function sessionListRequestPath(workspaceId: string, peonId: string, mode: "grouped" | "flat", projectLimit: number, offset: number, projectKeys: string[] = []): string {
   const base = `/workspaces/${workspaceId}/sessions?peonId=${encodeURIComponent(peonId)}`;
-  return mode === "grouped"
-    ? `${base}&perProjectLimit=${projectLimit}`
-    : `${base}&limit=${SESSION_PAGE_SIZE}&offset=${offset}`;
+  if (mode === "grouped") return `${base}&perProjectLimit=${projectLimit}`;
+  const project = projectKeys.map((key) => `&projectKey=${encodeURIComponent(key)}`).join("");
+  return `${base}${project}&limit=${SESSION_PAGE_SIZE}&offset=${offset}`;
 }
 
 export function isProjectPath(pathname: string): boolean {

@@ -1,13 +1,13 @@
 import { useSessionPins, orderPinnedSessions } from "../sessions/useSessionPins";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BarChart3, ClipboardCheck, FolderGit2, KanbanSquare, MessagesSquare, Plus, Menu, Settings, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Check, BarChart3, ClipboardCheck, Filter, FolderGit2, KanbanSquare, MessagesSquare, Plus, Menu, Settings, type LucideIcon } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../../shared/api";
 import { useWorkspace } from "../workspaces/workspace";
 import { usePeonPresence } from "./usePeonPresence";
 import { useMobileDrawer } from "../../shared/useMobileDrawer";
 import { useT } from "../../shared/i18n";
-import { TOOLBAR_GROUP, toolbarItemClass } from "../../shared/ui";
+import { DropdownMenu, menuItemClass, TOOLBAR_GROUP, toolbarItemClass } from "../../shared/ui";
 import { usePresence, useLiveSocket, type SessionLiveEvent } from "../../realtime/liveSocket";
 import { PeonScopeSwitcher } from "../workspaces/PeonScopeSwitcher";
 import { ProjectGroupedSessionList } from "../sessions/ProjectGroupedSessionList";
@@ -20,7 +20,7 @@ import {
 import { PeonConnectionStatusDot } from "./PeonConnectionStatusDot";
 import type { PeonContext, PeonView } from "./context";
 import { NewProjectDialog } from "../projects/NewProjectDialog";
-import { applyProjectEvent, applyProjectSessionCounts, mergeProjects, withLiveActiveSessionCounts, type ProjectLite } from "../projects/projectList";
+import { applyProjectEvent, applyProjectSessionCounts, mergeProjects, visibleProjects, withLiveActiveSessionCounts, type ProjectLite } from "../projects/projectList";
 import { applyAttentionEvent, applyLocalSessionRunningChange, applySessionEvent, mergeSessions, sessionFromIndex, sessionSidebarCanLoad, type IndexedSessionEvent, type IndexedSessionLite, type SessionLite } from "../sessions/sessionList";
 import { MobilePaneIdentity } from "../sessions/mobileHeader";
 import { nextSessionAfterDeletion } from "../sessions/nextSession";
@@ -49,6 +49,21 @@ export const PEON_NAV_ITEMS: readonly PeonNavItem[] = [
 
 const iconNavClass = (active: boolean) => toolbarItemClass(active, true);
 const newButtonClass = (active: boolean) => `inline-flex items-center gap-1 rounded px-1.5 py-1 font-body text-[0.6875rem] transition-colors ${active ? "bg-accent/10 text-accent-strong" : "text-ink-muted hover-wash hover:text-accent-strong"}`;
+
+function loadProjectFilter(storageKey: string): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    return Array.isArray(value) ? value.filter((key): key is string => typeof key === "string" && key.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function projectFilterLabel(keys: string[], projects: ProjectLite[], t: ReturnType<typeof useT>): string {
+  if (keys.length === 0) return t("sidebar.projectFilter.all");
+  if (keys.length > 1) return t("sidebar.projectFilter.count", { count: keys.length });
+  return projects.find((project) => project.key === keys[0])?.name || keys[0];
+}
 
 export function PeonDetail() {
   const t = useT();
@@ -178,6 +193,17 @@ export function PeonDetail() {
   // Stats and Settings take the main pane; the list icons are not "current" there.
   const onPeonPage = /\/(stats|settings)(\/|$)/.test(location.pathname);
   const [sessionsPerProject] = useState(loadSessionListProjectLimit);
+  // The flat list can be narrowed to some projects; the server pages only
+  // their sessions so the filter never has to wait for the whole list.
+  const projectFilterStorageKey = `overseer:session-list:project-filter:${peonId}`;
+  const [projectFilter, setProjectFilterState] = useState<string[]>(() => loadProjectFilter(projectFilterStorageKey));
+  useEffect(() => setProjectFilterState(loadProjectFilter(projectFilterStorageKey)), [projectFilterStorageKey]);
+  const setProjectFilter = (keys: string[]) => {
+    if (keys.length) localStorage.setItem(projectFilterStorageKey, JSON.stringify(keys));
+    else localStorage.removeItem(projectFilterStorageKey);
+    setProjectFilterState(keys);
+  };
+
   const { drawerOpen, setDrawerOpen } = useMobileDrawer();
   const sidebar = useResizableSidebar();
   const sessionScrollNode = useRef<HTMLDivElement>(null);
@@ -245,7 +271,7 @@ export function PeonDetail() {
     try {
       const grouped = sessionListMode === "grouped";
       const result = await api<{ sessions: IndexedSessionLite[]; total: number }>(
-        sessionListRequestPath(wsId!, peonId, sessionListMode, sessionsPerProject, offset),
+        sessionListRequestPath(wsId!, peonId, sessionListMode, sessionsPerProject, offset, projectFilter),
       );
       if (sessionLoadEpoch.current !== epoch) return;
       const page = (result.sessions ?? []).map(sessionFromIndex);
@@ -262,7 +288,7 @@ export function PeonDetail() {
         setSessionsLoading(false);
       }
     }
-  }, [peonId, sessionListMode, sessionsPerProject, wsId]);
+  }, [peonId, projectFilter, sessionListMode, sessionsPerProject, wsId]);
 
   // Sessions for the sidebar come from Overseer's local paginated index. The
   // index is continuously reconciled with Peon, avoiding a full-list transfer
@@ -320,11 +346,14 @@ export function PeonDetail() {
   useWorkingTitle(peon, sessions, sid);
 
   const activeProject = sessions.find((s) => s.id === sid)?.projectKey;
-  const newSessionTo = activeProject ? `sessions/new?project=${encodeURIComponent(activeProject)}` : "sessions/new";
+  const newSessionProject = projectFilter.length === 1 ? projectFilter[0] : activeProject;
+  const newSessionTo = newSessionProject ? `sessions/new?project=${encodeURIComponent(newSessionProject)}` : "sessions/new";
   const projectPageActive = isProjectPath(location.pathname) || /\/tasks(\/|$)/.test(location.pathname);
 
   // Same ordering as the session list page: newest activity first.
   const ordered = useMemo(() => orderPinnedSessions(sessions, sessionPins.pins, peonId, unreadRows), [sessions, sessionPins.pins, peonId, unreadRows]);
+  // Live events and pinned rows arrive regardless of the filter, so it applies here too.
+  const flatSessions = useMemo(() => projectFilter.length ? ordered.filter((session) => projectFilter.includes(session.projectKey ?? "")) : ordered, [ordered, projectFilter]);
   // Project rollups refresh independently and can lag a live session event.
   // Once the sidebar session projection is hydrated, use that same projection
   // as the immediate source for project activity lights.
@@ -500,6 +529,50 @@ export function PeonDetail() {
             {t(signoffTab ? "signoffs.tab" : tasksTab ? "tasks.tab" : sessionListMode === "flat" ? "peon.tab.sessions" : "sidebar.tab.projects")}
           </h2>
           {signoffTab || tasksTab ? null : sessionListMode === "flat" ? (
+            <>
+            <DropdownMenu
+              label={t("sidebar.projectFilter")}
+              className="min-w-0 max-w-[45%]"
+              buttonClassName={`max-w-full ${newButtonClass(projectFilter.length > 0)}`}
+              menuWidthClassName="w-56 max-h-80 overflow-y-auto"
+              trigger={
+                <>
+                  <Filter size={13} aria-hidden className="flex-none" />
+                  <span className="truncate">{projectFilterLabel(projectFilter, projects ?? [], t)}</span>
+                </>
+              }
+            >
+              {() => (
+                <>
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={projectFilter.length === 0}
+                    className={`flex items-center gap-2 ${menuItemClass()}`}
+                    onClick={() => setProjectFilter([])}
+                  >
+                    <Check size={12} aria-hidden className={projectFilter.length === 0 ? "" : "invisible"} />
+                    {t("sidebar.projectFilter.all")}
+                  </button>
+                  {visibleProjects(projects ?? []).map((project) => {
+                    const checked = projectFilter.includes(project.key);
+                    return (
+                      <button
+                        key={project.key}
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={checked}
+                        className={`flex items-center gap-2 ${menuItemClass()}`}
+                        onClick={() => setProjectFilter(checked ? projectFilter.filter((key) => key !== project.key) : [...projectFilter, project.key])}
+                      >
+                        <Check size={12} aria-hidden className={`flex-none ${checked ? "" : "invisible"}`} />
+                        <span className="truncate">{project.name || project.key}</span>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
+            </DropdownMenu>
             <NavLink
               to={newSessionTo}
               end
@@ -510,6 +583,7 @@ export function PeonDetail() {
               <Plus size={14} aria-hidden />
               <span>{t("sidebar.newSession")}</span>
             </NavLink>
+            </>
           ) : (
             <button
               type="button"
@@ -570,7 +644,7 @@ export function PeonDetail() {
             <>
               <section>
                 <div>
-                  {ordered.length === 0 && !sessionsLoading && !sessionPageError ? (
+                  {flatSessions.length === 0 && !sessionsLoading && !sessionPageError ? (
                     <p className="px-3 py-2 font-body text-xs text-ink-faint">{t("peon.dash.noSessions")}</p>
                   ) : (
                     <>
@@ -578,7 +652,7 @@ export function PeonDetail() {
                         flush
                         onPin={sessionPins.toggle}
                         isPinned={sessionPins.isPinned}
-                        sessions={ordered}
+                        sessions={flatSessions}
                         to={(session) => `sessions/${session.id}`}
                         peonIdFor={() => peonId}
                         viewersFor={viewersFor}

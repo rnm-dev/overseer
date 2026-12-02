@@ -19,3 +19,10 @@ test("grouped session lists request one bounded project snapshot while Recent re
     "/workspaces/workspace/sessions?peonId=peon%2Fid&limit=50&offset=50",
   );
 });
+
+test("a project-filtered flat list pages only those projects' sessions on the server", () => {
+  assert.equal(
+    sessionListRequestPath("workspace", "peon", "flat", 7, 0, ["my app", "api"]),
+    "/workspaces/workspace/sessions?peonId=peon&projectKey=my%20app&projectKey=api&limit=50&offset=0",
+  );
+});

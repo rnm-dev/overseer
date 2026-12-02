@@ -164,7 +164,9 @@ export function registerFleetRoutes(router: express.Router): void {
       const status = typeof req.query.status === "string" ? req.query.status : undefined;
       // A project page asks for its own sessions rather than filtering whatever
       // page the sidebar happens to hold.
-      const projectKey = typeof req.query.projectKey === "string" && req.query.projectKey ? req.query.projectKey : undefined;
+      // The sidebar filter may repeat it to ask for several projects at once.
+      const projectKeys = [req.query.projectKey].flat().filter((key): key is string => typeof key === "string" && key.length > 0).slice(0, 100);
+      const projectKey = projectKeys.length === 1 ? projectKeys[0] : undefined;
       const mine = req.query.mine === "true" || req.query.mine === "1";
       const limit = Number.parseInt(String(req.query.limit ?? "50"), 10) || 50;
       const offset = Number.parseInt(String(req.query.offset ?? "0"), 10) || 0;
@@ -178,9 +180,10 @@ export function registerFleetRoutes(router: express.Router): void {
         workspaceId: ctx.workspaceId,
         peonId,
         projectKey,
+        projectKeys: projectKeys.length > 1 ? projectKeys : undefined,
         status,
         authors: mine ? [req.user!.email, req.user!.githubLogin ?? ""] : undefined,
-        perPeonLimit: peonId || projectKey ? undefined : 50,
+        perPeonLimit: peonId || projectKeys.length ? undefined : 50,
         perProjectLimit,
         limit,
         offset,

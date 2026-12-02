@@ -126,6 +126,10 @@ export async function listSessions(opts: ListOptions): Promise<{ sessions: Sessi
     params.push(opts.projectKey);
     where.push(`sessions.project_key = $${params.length}`);
   }
+  if (opts.projectKeys?.length) {
+    params.push(opts.projectKeys);
+    where.push(`sessions.project_key = ANY($${params.length}::text[])`);
+  }
   if (opts.projectId) {
     params.push(opts.projectId);
     where.push(`sessions.project_id = $${params.length}`);

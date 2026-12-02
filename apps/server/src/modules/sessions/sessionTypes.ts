@@ -73,6 +73,8 @@ export interface ListOptions {
   workspaceId?: string;
   peonId?: string;
   projectKey?: string;
+  // Any of these project keys; the session list filter can pick several.
+  projectKeys?: string[];
   projectId?: string;
   status?: string;
   // Case-insensitive substring match over the session title and its prompt
