@@ -9,9 +9,9 @@ interface Props {
   online: boolean;
 }
 
-const labels: Record<CliProvider, string> = { codex: "Codex CLI", "claude-code": "Claude Code", opencode: "OpenCode" };
+const labels: Record<CliProvider, string> = { codex: "Codex CLI", "claude-code": "Claude Code", opencode: "OpenCode", antigravity: "Antigravity CLI" };
 const packageKeys: Record<CliProvider, MessageKey> = {
-  codex: "peon.cliUpdates.codexPackage", "claude-code": "peon.cliUpdates.claudePackage", opencode: "peon.cliUpdates.opencodePackage",
+  codex: "peon.cliUpdates.codexPackage", "claude-code": "peon.cliUpdates.claudePackage", opencode: "peon.cliUpdates.opencodePackage", antigravity: "peon.cliUpdates.antigravityPackage",
 };
 
 export function CliUpdatesPanel({ base, online }: Props) {

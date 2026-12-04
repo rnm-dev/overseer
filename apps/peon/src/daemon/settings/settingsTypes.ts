@@ -15,6 +15,8 @@ export interface DaemonSettings {
   codexCommand: string;
   // opencode CLI binary used when a session selects agent:"opencode".
   opencodeCommand: string;
+  // Antigravity CLI binary used when a session selects agent:"antigravity".
+  antigravityCommand: string;
   // Per-session USD cap passed as `--max-budget-usd`. 0 (default) means no cap —
   // agentExecutor's `if (opts.maxBudgetUsd)` guard omits the flag entirely.
   maxBudgetUsd: number;

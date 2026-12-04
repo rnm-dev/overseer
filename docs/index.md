@@ -119,6 +119,9 @@ repository — that content lives here.
   login APIs, polling, ownership, expiration, and process cleanup.
 - [the opencode driver](opencode-driver.md) — opencode on OpenRouter models:
   one `opencode serve` per turn, event and usage mapping, the API-key login.
+- [the Antigravity driver](antigravity-driver.md) — Google's `agy` over ACP, one
+  `agy acp` per turn with Peon's MCP tools, steering, branching, CLI updates and
+  Google sign-in from Stats.
 - [the account Peon runs as](peon-user-account.md) — why it is a regular login
   user, systemd linger, the macOS login caveat, and the environment the
   generated unit freezes at install time.

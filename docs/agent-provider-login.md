@@ -1,7 +1,7 @@
 # Agent provider login APIs
 
-Agent drivers own their login implementations and API contracts. Claude Code and
-Codex share only `terminalHarness.ts` and its process supervisor. There is no
+Agent drivers own their login implementations and API contracts. Claude Code,
+Codex and Antigravity share only `terminalHarness.ts` and its process supervisor. There is no
 generic login-action union or common provider login state machine.
 
 The driver model catalog advertises `capabilities.login`. Each driver that
@@ -21,7 +21,7 @@ only `api-key` driver; its contract is in [the opencode driver](opencode-driver.
 
 Local CLI and authenticated Fleet callers use the same Peon namespace:
 
-`/api/v1/driver/{claude-code|codex|opencode}`
+`/api/v1/driver/{claude-code|codex|opencode|antigravity}`
 
 Overseer exposes these under:
 
@@ -91,6 +91,17 @@ An existing authenticated account or an unrelated `account/updated` notification
 does not count as success. Cancellation requests `account/login/cancel` and stops
 the process. This follows the [official app-server login protocol](https://learn.chatgpt.com/docs/app-server).
 
+## Antigravity
+
+The routes, attempt fields and states are Claude's: link plus pasted code,
+including `POST /login/:id/code`. The service runs `agy acp --login` over plain
+pipes under the shared supervisor, with no tmux, and only offers a Google OAuth
+URL. The code may also be the whole callback URL; Peon forwards only its
+`code`. Success requires agy to exit 0 and a following `agy models` to succeed
+within 45 seconds. Logout calls agy's ACP `logout` method instead of a CLI
+subcommand. The details are in
+[the Antigravity driver](antigravity-driver.md#signing-in-from-overseer).
+
 ## Client polling and cleanup
 
 Start returns HTTP 202 immediately. Poll the returned ID every `pollAfterMs`
@@ -134,10 +145,10 @@ never show an unsupported action. Signed-in web Stats cards show a compact
 Log out button for workspace owners. Successful logout refreshes quota and
 capabilities; authentication errors then expose the existing login panel.
 
-Both provider namespaces accept owner-authorized POST `/logout` with an empty
-body and return `{loggedOut: true}` only after their configured CLI exits
-successfully: `claude auth logout` or `codex logout`. The command has a ten-second
-deadline, discards stdout/stderr, and stops its supervised process on every exit.
+Each provider namespace accepts owner-authorized POST `/logout` with an empty
+body and returns `{loggedOut: true}` only after its configured CLI succeeds:
+`claude auth logout`, `codex logout`, or ACP `logout` for Antigravity (15-second
+deadline). The command has a ten-second deadline, discards stdout/stderr, and stops its supervised process on every exit.
 Login and logout are mutually exclusive, including login cleanup. Errors are
 sanitized; pending login or logout returns 409. Claude auth status is refreshed
 after logout. No credential files are manually deleted and no agent sessions

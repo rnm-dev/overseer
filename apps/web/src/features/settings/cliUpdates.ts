@@ -1,4 +1,4 @@
-export type CliProvider = "codex" | "claude-code" | "opencode";
+export type CliProvider = "codex" | "claude-code" | "opencode" | "antigravity";
 
 export interface CliUpdateItem {
   provider: CliProvider;
@@ -13,7 +13,7 @@ export interface CliUpdateItem {
   error: string | null;
 }
 
-const providers: CliProvider[] = ["codex", "claude-code", "opencode"];
+const providers: CliProvider[] = ["codex", "claude-code", "opencode", "antigravity"];
 
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -36,6 +36,7 @@ function timestamp(value: unknown): number | null {
 function providerOf(value: unknown): CliProvider | null {
   if (value === "codex") return "codex";
   if (value === "opencode") return "opencode";
+  if (value === "antigravity" || value === "agy") return "antigravity";
   if (value === "claude-code" || value === "claudeCode" || value === "claude") return "claude-code";
   return null;
 }
