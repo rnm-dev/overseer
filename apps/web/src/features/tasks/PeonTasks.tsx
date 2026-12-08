@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { KanbanSquare, PowerOff, RefreshCw } from "lucide-react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { api, ApiError } from "../../shared/api";
 import { useApiResource } from "../../shared/useApiResource";
 import { Button, Card, ContentHeader, ContentHeaderLayout, ContentHeaderTitle, toolbarItemClass } from "../../shared/ui";
@@ -11,6 +11,7 @@ import { Markdown } from "../../shared/RichText";
 import { usePeon } from "../fleet/context";
 import { TASK_PROJECTS_CHANGED } from "./TaskProjectSidebarList";
 import type { ProjectDetail } from "../fleet/peonApi";
+import { parseTaskSessionRef } from "./taskLinks";
 
 // The Peon's Tasks view (docs/project-task-files.md): the sidebar lists the
 // projects, this pane shows the selected project's board. Agents in Peon
@@ -49,6 +50,31 @@ export function tasksByStatus(board: ProjectTaskBoard): Map<string, ProjectTask[
   const columns = new Map<string, ProjectTask[]>(board.statuses.map((status) => [status, []]));
   for (const task of board.tasks) columns.get(task.status)?.push(task);
   return columns;
+}
+
+// The sessions named in a task's `sessions`, by title when this Peon's list
+// has them, each a link to the session.
+export function TaskSessionList({ task }: { task: ProjectTask }) {
+  const t = useT();
+  const { peon, sessions, sessionHref } = usePeon();
+  if (task.sessions.length === 0) return null;
+  return (
+    <div className="mt-2.5">
+      <h4 className="font-display text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("proj.tasks.sessions")}</h4>
+      <ul className="mt-1 space-y-0.5">
+        {task.sessions.map((ref) => {
+          const { peonId, sessionId } = parseTaskSessionRef(ref, peon.peonId);
+          const known = peonId === peon.peonId ? sessions?.find((s) => s.id === sessionId) : undefined;
+          const href = sessionHref?.(peonId, sessionId) ?? `/peons/${encodeURIComponent(peonId)}/sessions/${encodeURIComponent(sessionId)}`;
+          return (
+            <li key={ref} className="truncate text-xs">
+              <Link to={href} className="text-accent-strong hover:underline" title={ref}>{known?.title || sessionId}</Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 export function PeonTasks() {
@@ -162,6 +188,7 @@ function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
                         <summary className="cursor-pointer list-none">
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-[0.625rem] text-ink-faint">{task.id}</span>
+                            {task.sessions.length > 0 && <span className="font-mono text-[0.625rem] text-ink-faint" title={t("proj.tasks.sessions")}>· {t("proj.tasks.sessionCount", { count: task.sessions.length })}</span>}
                             {task.updated && <span className="ml-auto font-mono text-[0.625rem] text-ink-faint">{task.updated}</span>}
                           </div>
                           <p className={`mt-1 text-sm leading-snug text-ink ${last ? "line-through decoration-ink-faint/60" : ""}`}>{task.title}</p>
@@ -174,6 +201,7 @@ function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
                         </summary>
                         <div className="mt-2.5 border-t border-edge-subtle pt-2.5 text-sm">
                           {task.body ? <Markdown source={task.body} /> : <p className="text-xs text-ink-faint">{t("proj.tasks.noBody")}</p>}
+                          <TaskSessionList task={task} />
                           <p className="mt-2 break-all font-mono text-[0.625rem] text-ink-faint">docs/{task.path}</p>
                         </div>
                       </details>

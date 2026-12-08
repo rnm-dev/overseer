@@ -3,6 +3,7 @@ import { gutterWidthCh, lineNumberText } from "./lineNumbers";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import { inlineCodeFilePath, localFilePath, relativeFilePath } from "./localFileLinks";
 import remarkGfm from "remark-gfm";
+import { TASK_ID, TASK_ID_IN_TEXT, TASK_LINK_PREFIX, taskIdFromHref, taskIdFromPath } from "../features/tasks/taskLinks";
 import { MermaidDiagram } from "./MermaidDiagram";
 import hljs from "highlight.js/lib/core";
 import type { LanguageFn } from "highlight.js";
@@ -119,16 +120,57 @@ function remarkInlineCodeFileLinks() {
   return (tree: MdastNode) => visit(tree);
 }
 
-export function Markdown({ source, className = "", onOpenFile, onOpenLink, transformLink }: {
+// Task ids in prose and in code spans (`T-42`) become `task:T-42` links, so a
+// chat that names a task opens it (docs/project-task-files.md).
+function remarkTaskLinks() {
+  const split = (value: string): MdastNode[] | null => {
+    const parts: MdastNode[] = [];
+    let last = 0;
+    for (const match of value.matchAll(TASK_ID_IN_TEXT)) {
+      const at = match.index!;
+      if (at > last) parts.push({ type: "text", value: value.slice(last, at) });
+      parts.push({ type: "link", url: `${TASK_LINK_PREFIX}${match[0]}`, children: [{ type: "text", value: match[0] }] });
+      last = at + match[0].length;
+    }
+    if (parts.length === 0) return null;
+    if (last < value.length) parts.push({ type: "text", value: value.slice(last) });
+    return parts;
+  };
+  const visit = (node: MdastNode) => {
+    if (!node.children || node.type === "link" || node.type === "linkReference") return;
+    node.children = node.children.flatMap((child) => {
+      if (child.type === "text" && child.value) return split(child.value) ?? [child];
+      if (child.type === "inlineCode" && child.value && TASK_ID.test(child.value.trim())) {
+        return [{ type: "link", url: `${TASK_LINK_PREFIX}${child.value.trim()}`, children: [child] }];
+      }
+      visit(child);
+      return [child];
+    });
+  };
+  return (tree: MdastNode) => visit(tree);
+}
+
+export function Markdown({ source, className = "", onOpenFile, onOpenLink, onOpenTask, transformLink }: {
   source: string;
   className?: string;
   onOpenFile?: (path: string) => void;
   onOpenLink?: (href: string) => boolean;
+  // Given only where the project keeps task files: ids and task-file links
+  // then open the task instead of its file.
+  onOpenTask?: (id: string) => void;
   transformLink?: (href: string) => string | null;
 }) {
   const components = useMemo<Components>(() => ({
     ...baseMarkdownComponents,
     a: ({ children, href }) => {
+      if (onOpenTask) {
+        const taskPath = localFilePath(href) ?? relativeFilePath(href);
+        const taskId = taskIdFromHref(href) ?? (taskPath ? taskIdFromPath(taskPath) : null);
+        if (taskId) {
+          return <a href={href} className="task-link" onClick={(event) => { event.preventDefault(); onOpenTask(taskId); }}>{children}</a>;
+        }
+      }
+      if (taskIdFromHref(href)) return <>{children}</>;
       const transformed = href ? transformLink?.(href) : null;
       if (transformed && transformed !== href) {
         return <a href={transformed} target="_blank" rel="noopener noreferrer" onClick={(event) => {
@@ -148,13 +190,13 @@ export function Markdown({ source, className = "", onOpenFile, onOpenLink, trans
         if (onOpenLink?.(href)) event.preventDefault();
       }}>{children}</a>;
     },
-  }), [onOpenFile, onOpenLink, transformLink]);
+  }), [onOpenFile, onOpenLink, onOpenTask, transformLink]);
   // react-markdown empties every href whose scheme is not a web one, before
   // any component sees it — file:///C:/work/a.html, C:\work\a.html and
   // report.md:12 included. Whatever this renderer resolves itself keeps its
   // href; everything else still goes through the library's sanitizer.
   const urlTransform = useCallback(
-    (url: string) => localFilePath(url) || relativeFilePath(url) || transformLink?.(url) ? url : defaultUrlTransform(url),
+    (url: string) => taskIdFromHref(url) || localFilePath(url) || relativeFilePath(url) || transformLink?.(url) ? url : defaultUrlTransform(url),
     [transformLink],
   );
 
@@ -163,7 +205,7 @@ export function Markdown({ source, className = "", onOpenFile, onOpenLink, trans
       <ReactMarkdown
         // Only where a file can be opened: elsewhere the link would be an
         // ordinary href resolved against the current route.
-        remarkPlugins={onOpenFile ? [remarkGfm, remarkInlineCodeFileLinks] : [remarkGfm]}
+        remarkPlugins={[remarkGfm, ...(onOpenFile ? [remarkInlineCodeFileLinks] : []), ...(onOpenTask ? [remarkTaskLinks] : [])]}
         components={components}
         urlTransform={urlTransform}
         skipHtml

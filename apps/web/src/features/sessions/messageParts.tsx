@@ -410,7 +410,7 @@ function SimpleToolIcon({ kind }: { kind: SimpleToolKind }) {
   }
 }
 
-export function ItemView({ item, t, locale = "en", yesterdayLabel = "Yesterday", simpleTools = false, onOpenPreview, onOpenAttachment, onOpenReplySource, onOpenProjectFile, projectViewer }: { item: Item; t: T; locale?: Locale; yesterdayLabel?: string; simpleTools?: boolean; onOpenPreview?: (preview: PreviewRequest) => void; onOpenAttachment?: (attachment: MessageAttachment) => void; onOpenReplySource?: (replyTo: SelectedTextReply) => void; onOpenProjectFile?: (path: string, viewerUrl: string) => void; projectViewer?: ProjectViewerContext | null }) {
+export function ItemView({ item, t, locale = "en", yesterdayLabel = "Yesterday", simpleTools = false, onOpenPreview, onOpenAttachment, onOpenReplySource, onOpenProjectFile, onOpenTask, projectViewer }: { item: Item; t: T; locale?: Locale; yesterdayLabel?: string; simpleTools?: boolean; onOpenPreview?: (preview: PreviewRequest) => void; onOpenTask?: (id: string) => void; onOpenAttachment?: (attachment: MessageAttachment) => void; onOpenReplySource?: (replyTo: SelectedTextReply) => void; onOpenProjectFile?: (path: string, viewerUrl: string) => void; projectViewer?: ProjectViewerContext | null }) {
   switch (item.kind) {
     case "participant":
       return <ParticipantBubble item={item} onOpenAttachment={onOpenAttachment} />;
@@ -422,6 +422,7 @@ export function ItemView({ item, t, locale = "en", yesterdayLabel = "Yesterday",
           <Markdown
             source={item.text}
             onOpenFile={(path) => onOpenPreview?.({ path })}
+            onOpenTask={onOpenTask}
             transformLink={projectViewer ? (href) => projectViewerHref(href, projectViewer) : undefined}
             onOpenLink={projectViewer && onOpenProjectFile ? (href) => {
               const path = projectViewerRelativePath(href, projectViewer);

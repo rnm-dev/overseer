@@ -9,6 +9,7 @@ import { PreviewPanel, type PreviewTarget } from "./PreviewPanel";
 import type { MessageAttachment } from "./parsing";
 import type { SessionPaneTab } from "./SessionHeader";
 import { SessionSidePane } from "./SessionSidePane";
+import { TaskPanel } from "../tasks/TaskPanel";
 
 // Whether a path is somewhere under a folder; everything is under the root.
 export function isWithinFolder(path: string, folder: string): boolean {
@@ -41,6 +42,10 @@ interface Props {
   fileRefreshRevision: number;
   projectFilePreview: FilePreview | null;
   setProjectFilePreview: Dispatch<SetStateAction<FilePreview | null>>;
+  projectId: string | null;
+  // The id of a task a chat linked to (docs/project-task-files.md).
+  taskPreview: string | null;
+  setTaskPreview: Dispatch<SetStateAction<string | null>>;
   attachmentPreview: string | null;
   setAttachmentPreview: Dispatch<SetStateAction<string | null>>;
   sentAttachmentPreview: MessageAttachment | null;
@@ -54,6 +59,7 @@ interface Props {
 export function SessionOverlays({
   peonId, base, sid, projectKey, projectKeyKnown, filesOpen, fileDocked, paneTab, onShowFiles, fileLeaveGuardRef,
   fileRefreshRevision, projectFilePreview, setProjectFilePreview,
+  projectId, taskPreview, setTaskPreview,
   attachmentPreview, setAttachmentPreview, sentAttachmentPreview,
   setSentAttachmentPreview, artifactPreview, setArtifactPreview,
   previewPinned, setPreviewPinned,
@@ -104,7 +110,24 @@ export function SessionOverlays({
       />
     )
     : null;
-  const artifactFile = !projectFile && artifactPreview
+  const taskFile = !projectFile && projectId && taskPreview
+    ? (
+      <TaskPanel
+        key={taskPreview}
+        base={base}
+        projectId={projectId}
+        taskId={taskPreview}
+        docked={fileDocked}
+        onClose={() => setTaskPreview(null)}
+        onOpenFile={projectKey ? (path) => {
+          setTaskPreview(null);
+          setArtifactPreview(null);
+          setProjectFilePreview({ path });
+        } : undefined}
+      />
+    )
+    : null;
+  const artifactFile = !projectFile && !taskFile && artifactPreview
     ? (
       <PreviewPanel
         base={base}
@@ -121,7 +144,7 @@ export function SessionOverlays({
       />
     )
     : null;
-  const dockedFile = fileDocked ? projectFile ?? artifactFile : null;
+  const dockedFile = fileDocked ? projectFile ?? taskFile ?? artifactFile : null;
   const view = dockedFile ? "file" : paneTab === "docs" && projectKey ? "docs" : "files";
 
   return (
@@ -133,7 +156,7 @@ export function SessionOverlays({
           projectKey={projectKey}
           projectKeyKnown={projectKeyKnown}
           view={view}
-          label={dockedFile ? (projectFile ? projectFilePreview?.path : artifactPreview?.path) ?? "" : view === "docs" ? t("session.tab.docs") : t("session.files.title")}
+          label={dockedFile ? (projectFile ? projectFilePreview?.path : taskFile ? taskPreview : artifactPreview?.path) ?? "" : view === "docs" ? t("session.tab.docs") : t("session.files.title")}
           file={dockedFile}
           activePath={projectFilePreview?.path ?? lastFilePath}
           folder={folder}
@@ -156,7 +179,7 @@ export function SessionOverlays({
       )}
       {sentAttachmentPreview && <AttachmentPreview base={base} attachment={sentAttachmentPreview} onClose={() => setSentAttachmentPreview(null)} />}
       {/* Below the breakpoint there is no pane: the file opens over the page. */}
-      {!fileDocked && (projectFile ?? artifactFile)}
+      {!fileDocked && (projectFile ?? taskFile ?? artifactFile)}
     </>
   );
 }

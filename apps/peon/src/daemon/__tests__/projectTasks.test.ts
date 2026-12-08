@@ -257,6 +257,18 @@ test("with tasks switched off on the Peon, an opted-in project gets no pointer",
   assert.match(buildSystemPrompt(false, [], "/tmp/previews", record, undefined, undefined, false, true), /docs\/tasks\/README\.md/);
 });
 
+test("the tasks pointer tells the agent its session id to record in sessions", () => {
+  const dir = project();
+  enableProjectTasks(dir);
+  const record = { projectId: "p", key: "p", label: "P", dir, lastSyncedAt: 1 };
+  const prompt = buildSystemPrompt(false, [], "/tmp/previews", record, undefined, undefined, false, true, "sess-123");
+  assert.match(prompt, /This session's id is sess-123/);
+  assert.match(prompt, /sess-123 is listed in that task's `sessions`/);
+  // Projects without tasks are not told the id.
+  const plain = { ...record, dir: project() };
+  assert.doesNotMatch(buildSystemPrompt(false, [], "/tmp/previews", plain, undefined, undefined, false, true, "sess-123"), /sess-123/);
+});
+
 test("every task route refuses with TASKS_DISABLED while the switch is off", async () => {
   const express = (await import("express")).default;
   const { attachProjectRoutes } = await import("../http/fleet/projects.js");

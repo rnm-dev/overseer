@@ -74,7 +74,16 @@ interface CandidateProject {
 const PROJECT_TASKS_POINTER = `This project tracks tasks as files in docs/tasks/. Read docs/tasks/README.md before
 creating, updating, or moving a task.`;
 
-function buildProjectContext(project: ProjectRecord, tasksEnabled: boolean): string {
+// The task -> session link: the agent cannot know its own id otherwise, and
+// the board lists every session named in a task's `sessions`.
+function projectTasksPointer(sessionId?: string): string {
+  if (!sessionId) return PROJECT_TASKS_POINTER;
+  return `${PROJECT_TASKS_POINTER} This session's id is ${sessionId}: whenever this session creates, updates,
+moves, or works on a task, make sure ${sessionId} is listed in that task's \`sessions\` (append it; never
+remove other sessions).`;
+}
+
+function buildProjectContext(project: ProjectRecord, tasksEnabled: boolean, sessionId?: string): string {
   const guidance = `This session belongs to the Peon project ${project.label} (${project.key}). Its working
 directory is ${project.dir}. Project documentation lives in ${project.dir}/docs. When project
 context, architecture, setup, workflows, or operational details are relevant, read
@@ -98,7 +107,7 @@ valid only when they still resolve within docs/; external https:// links are all
 finishing a documentation change, verify that every modified local cross-reference resolves to
 an existing file inside docs/.`;
 
-  const withTasks = tasksEnabled && projectTasksEnabled(project.dir) ? `${guidance}\n\n${PROJECT_TASKS_POINTER}` : guidance;
+  const withTasks = tasksEnabled && projectTasksEnabled(project.dir) ? `${guidance}\n\n${projectTasksPointer(sessionId)}` : guidance;
   try {
     const index = readProjectDoc(project.dir, PROJECT_DOCS_INDEX);
     const content = index.content.trim();
@@ -124,6 +133,7 @@ export function buildSystemPrompt(
   allowSessionSpawning = false,
   // The Peon-level switch; a project's own opt-in only counts while it is on.
   tasksEnabled = true,
+  sessionId?: string,
 ): string {
   let prompt = expectsOutcome
     ? `${BASE_SYSTEM_PROMPT}\n\n${OUTCOME_CONTRACT_APPEND}`
@@ -138,7 +148,7 @@ identity (for example, as the assignee when they ask you to assign a task to the
   if (peonSoul) {
     prompt += `\n\nPeon soul (Markdown):\n${peonSoul}`;
   }
-  if (project) prompt += `\n\n${buildProjectContext(project, tasksEnabled)}`;
+  if (project) prompt += `\n\n${buildProjectContext(project, tasksEnabled, sessionId)}`;
   if (candidates.length === 0) return prompt;
 
   const list = candidates.map((project) => `- ${project.key}: ${project.label} (dir: ${project.dir})`).join("\n");

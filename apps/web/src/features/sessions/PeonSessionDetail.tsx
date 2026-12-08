@@ -37,6 +37,7 @@ import { captureSelectionSnapshot, SelectedTextReplyContextMenu, type SelectionS
 import { SessionHeader, sessionHeaderIdentityData } from "./SessionHeader";
 import { COMPOSER_FOOTER_PADDING, SessionComposerDock, composerFooterHeight } from "./SessionComposerDock";
 import { SessionOverlays } from "./SessionOverlays";
+import { useProjectHasTasks } from "../tasks/useProjectHasTasks";
 import { nextSessionAfterDeletion } from "./nextSession";
 import { stopOutcome } from "./stopOutcome";
 import {
@@ -296,7 +297,12 @@ function PeonSessionDetailPage() {
   const [projectFilePreview, setProjectFilePreview] = useState<{ path: string; size?: number; viewerUrl?: string } | null>(null);
   const [filesOpen, setFilesOpen] = useState(() => storedOpenFilePanes().has(filePanePageKey));
   const [fileRefreshRevision, setFileRefreshRevision] = useState(0);
-  useEffect(() => setProjectFilePreview(null), [sessionKey, projectKey]);
+  // A task a chat linked to; shown in the same place as a file, one at a time.
+  const [taskPreview, setTaskPreview] = useState<string | null>(null);
+  useEffect(() => {
+    setProjectFilePreview(null);
+    setTaskPreview(null);
+  }, [sessionKey, projectKey]);
   useEffect(() => setFilesOpen(storedOpenFilePanes().has(filePanePageKey)), [filePanePageKey]);
   // The side pane exists from this width up (`lg`); below it files open over the page.
   const paneViewport = useMediaQuery("(min-width: 1024px)");
@@ -306,6 +312,7 @@ function PeonSessionDetailPage() {
   }, [filePanePageKey]);
   const closeFilePreview = useCallback(() => {
     setProjectFilePreview(null);
+    setTaskPreview(null);
     setArtifactPreview(null);
     setPreviewPinned(false);
   }, []);
@@ -395,6 +402,7 @@ function PeonSessionDetailPage() {
   }, [refreshPluginInquiries]);
   const onPreview = useCallback((target: PreviewTarget) => {
     setProjectFilePreview(null);
+    setTaskPreview(null);
     setArtifactPreview(target);
   }, []);
   const {
@@ -659,6 +667,7 @@ function PeonSessionDetailPage() {
   const onOpenPreviewItem = useCallback(
     (p: { path: string; author?: string; createdAt?: number }) => {
       setProjectFilePreview(null);
+      setTaskPreview(null);
       setArtifactPreview({ path: p.path, author: p.author, createdAt: p.createdAt });
     },
     [],
@@ -666,10 +675,19 @@ function PeonSessionDetailPage() {
   const onOpenProjectFileItem = useCallback(
     (path: string, viewerUrl: string) => {
       setArtifactPreview(null);
+      setTaskPreview(null);
       setProjectFilePreview({ path, viewerUrl });
     },
     [],
   );
+  // Task ids and task-file links open as tasks only in a project that keeps
+  // task files; anywhere else `T-42` is just text.
+  const projectHasTasks = useProjectHasTasks(base, peon.online ? projectId ?? null : null);
+  const onOpenTaskItem = useCallback((id: string) => {
+    setArtifactPreview(null);
+    setProjectFilePreview(null);
+    setTaskPreview(id);
+  }, []);
   const projectViewer = useMemo(
     () => (loadedMetadataKey === sessionKey && projectId && projectRoot
       ? { peonId: peon.peonId, projectId, projectRoot, currentOrigin: window.location.origin }
@@ -932,6 +950,7 @@ function PeonSessionDetailPage() {
                       onOpenAttachment={setSentAttachmentPreview}
                       onOpenReplySource={openReplySource}
                       onOpenProjectFile={onOpenProjectFileItem}
+                      onOpenTask={projectHasTasks ? onOpenTaskItem : undefined}
                       projectViewer={projectViewer}
                     />
                     </ErrorBoundary>
@@ -1104,6 +1123,9 @@ function PeonSessionDetailPage() {
         fileRefreshRevision={fileRefreshRevision}
         projectFilePreview={projectFilePreview}
         setProjectFilePreview={setProjectFilePreview}
+        projectId={projectId ?? null}
+        taskPreview={projectHasTasks ? taskPreview : null}
+        setTaskPreview={setTaskPreview}
         attachmentPreview={attachmentPreview}
         setAttachmentPreview={setAttachmentPreview}
         sentAttachmentPreview={sentAttachmentPreview}
