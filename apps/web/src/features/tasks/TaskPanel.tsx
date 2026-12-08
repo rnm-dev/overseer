@@ -42,7 +42,7 @@ export function TaskSessionList({ task }: { task: ProjectTask }) {
     <section className="mt-6 border-t border-edge-subtle pt-4">
       <h2 className="font-display text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("proj.tasks.sessions")}</h2>
       {refs.length === 0 && <p className="mt-2 text-xs text-ink-faint">{t("proj.tasks.noSessions")}</p>}
-      {indexed.loading && !indexed.data && refs.length > 0 && <div className="loading-spinner mt-3" role="status" />}
+      {indexed.loading && !indexed.data && refs.length > 0 && <div className="flex justify-center py-3"><span className="loading-spinner" role="status" aria-label={t("proj.tasks.loading")} /></div>}
       {rows.length > 0 && (
         <div className="-mx-3 mt-1 not-prose">
           <SessionSidebarList
@@ -188,7 +188,7 @@ export function TaskPanel({ base, projectId, taskId, docked, onClose, onOpenFile
       actions={actions}
       onClose={onClose}
     >
-      {board.loading && !board.data ? <div className="loading-spinner mt-8" role="status" aria-label={t("proj.tasks.loading")} />
+      {board.loading && !board.data ? <div className="flex min-h-40 items-center justify-center"><span className="loading-spinner" role="status" aria-label={t("proj.tasks.loading")} /></div>
         : board.error != null && !board.data ? <p role="alert" className="m-4 font-mono text-sm text-danger">⚠ {t("error.loadFailed")}</p>
         : !board.data?.enabled ? <p className="m-4 font-mono text-sm text-ink-faint">{t("proj.tasks.off")}</p>
         : !task ? (
