@@ -67,8 +67,9 @@ A task's `sessions` front-matter list is the many-to-many link between tasks
 and sessions. The pointer gives the agent its own session id and tells it to
 append that id to `sessions` of every task it creates, updates, moves or works
 on, never removing others. Entries are bare session ids on this Peon; the older
-`peon-id/session-id` form is still read. The board shows the count on the card
-and, expanded, the linked sessions by title (id when the session is not in the
+`peon-id/session-id` form is still read. The board shows the count on the card;
+clicking a card opens the task in a window styled like the project-file modal,
+with the linked sessions by title (id when the session is not in the
 loaded list), each linking to the session. Nothing enforces the link: it is as
 reliable as the agent following its prompt.
 
@@ -78,7 +79,8 @@ In a session whose project is in the Peon's task-projects list, an agent
 message's task ids (`T-42`, in prose or a code span) and links to task files
 (any `.md` link whose file name is `T-42` or `T-42-<slug>` — agents write
 `docs/tasks/todo/…`, `in-progress/…` or absolute paths alike) open the task, not its
-file: a task view in the session side pane (an overlay below `lg`) with status,
+file: a task view in the session side pane, with the same path header as a
+project file (below `lg`, the same modal as on the board), with status,
 assignee, description and linked sessions, read from the board by id, so it
 survives moves. A button there opens the raw file. Elsewhere `T-42` stays text.
 Code: `apps/web/src/features/tasks/taskLinks.ts` (parsing),

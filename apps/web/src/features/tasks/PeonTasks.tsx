@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { KanbanSquare, PowerOff, RefreshCw } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { api, ApiError } from "../../shared/api";
 import { useApiResource } from "../../shared/useApiResource";
 import { Button, Card, ContentHeader, ContentHeaderLayout, ContentHeaderTitle, toolbarItemClass } from "../../shared/ui";
 import { MOBILE_CONTENT_HEADER_ID } from "../sessions/mobileHeader";
 import { useT } from "../../shared/i18n";
-import { Markdown } from "../../shared/RichText";
 import { usePeon } from "../fleet/context";
 import { TASK_PROJECTS_CHANGED } from "./TaskProjectSidebarList";
 import type { ProjectDetail } from "../fleet/peonApi";
-import { parseTaskSessionRef } from "./taskLinks";
+import { TaskModal } from "./TaskPanel";
 
 // The Peon's Tasks view (docs/project-task-files.md): the sidebar lists the
 // projects, this pane shows the selected project's board. Agents in Peon
@@ -52,31 +51,6 @@ export function tasksByStatus(board: ProjectTaskBoard): Map<string, ProjectTask[
   return columns;
 }
 
-// The sessions named in a task's `sessions`, by title when this Peon's list
-// has them, each a link to the session.
-export function TaskSessionList({ task }: { task: ProjectTask }) {
-  const t = useT();
-  const { peon, sessions, sessionHref } = usePeon();
-  if (task.sessions.length === 0) return null;
-  return (
-    <div className="mt-2.5">
-      <h4 className="font-display text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("proj.tasks.sessions")}</h4>
-      <ul className="mt-1 space-y-0.5">
-        {task.sessions.map((ref) => {
-          const { peonId, sessionId } = parseTaskSessionRef(ref, peon.peonId);
-          const known = peonId === peon.peonId ? sessions?.find((s) => s.id === sessionId) : undefined;
-          const href = sessionHref?.(peonId, sessionId) ?? `/peons/${encodeURIComponent(peonId)}/sessions/${encodeURIComponent(sessionId)}`;
-          return (
-            <li key={ref} className="truncate text-xs">
-              <Link to={href} className="text-accent-strong hover:underline" title={ref}>{known?.title || sessionId}</Link>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 export function PeonTasks() {
   const t = useT();
   const { key = "" } = useParams();
@@ -101,6 +75,9 @@ function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
   const board = useApiResource<ProjectTaskBoard>(peon.online ? tasksPath : null, { noStore: true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // By id, so a Refresh shows the task's latest state in the open window.
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const openTask = openTaskId ? board.data?.tasks.find((task) => task.id === openTaskId) ?? null : null;
 
   const toggle = async (enable: boolean) => {
     if (!tasksPath || busy) return;
@@ -184,8 +161,7 @@ function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
                       <div className="grid flex-1 place-items-center rounded-lg border border-dashed border-edge/70 px-3 py-8 font-body text-[0.6875rem] text-ink-faint">{t("tasks.emptyColumn")}</div>
                     )}
                     {tasks.map((task) => (
-                      <details key={task.id} className={`group rounded-lg border border-edge-subtle bg-surface/40 px-3 py-2.5 transition-colors hover:border-edge-strong open:border-edge-strong ${last ? "opacity-70 hover:opacity-100" : ""}`}>
-                        <summary className="cursor-pointer list-none">
+                      <button type="button" key={task.id} onClick={() => setOpenTaskId(task.id)} className={`block w-full rounded-lg border border-edge-subtle bg-surface/40 px-3 py-2.5 text-left transition-colors hover:border-edge-strong ${last ? "opacity-70 hover:opacity-100" : ""}`}>
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-[0.625rem] text-ink-faint">{task.id}</span>
                             {task.sessions.length > 0 && <span className="font-mono text-[0.625rem] text-ink-faint" title={t("proj.tasks.sessions")}>· {t("proj.tasks.sessionCount", { count: task.sessions.length })}</span>}
@@ -198,13 +174,7 @@ function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
                               <span className="truncate">{task.assignee}</span>
                             </p>
                           )}
-                        </summary>
-                        <div className="mt-2.5 border-t border-edge-subtle pt-2.5 text-sm">
-                          {task.body ? <Markdown source={task.body} /> : <p className="text-xs text-ink-faint">{t("proj.tasks.noBody")}</p>}
-                          <TaskSessionList task={task} />
-                          <p className="mt-2 break-all font-mono text-[0.625rem] text-ink-faint">docs/{task.path}</p>
-                        </div>
-                      </details>
+                      </button>
                     ))}
                   </div>
                 </section>
@@ -222,5 +192,6 @@ function ProjectTaskBoardView({ projectKey: key }: { projectKey: string }) {
         </div>
       )}
     </div>
+    {openTask && <TaskModal task={openTask} onClose={() => setOpenTaskId(null)} />}
   </>;
 }
