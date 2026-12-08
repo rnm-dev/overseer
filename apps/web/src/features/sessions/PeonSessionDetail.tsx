@@ -38,6 +38,7 @@ import { SessionHeader, sessionHeaderIdentityData } from "./SessionHeader";
 import { COMPOSER_FOOTER_PADDING, SessionComposerDock, composerFooterHeight } from "./SessionComposerDock";
 import { SessionOverlays } from "./SessionOverlays";
 import { useProjectHasTasks } from "../tasks/useProjectHasTasks";
+import { SessionTasksButton } from "../tasks/SessionTasksButton";
 import { nextSessionAfterDeletion } from "./nextSession";
 import { stopOutcome } from "./stopOutcome";
 import {
@@ -883,6 +884,15 @@ function PeonSessionDetailPage() {
           cancelRename={cancelRename}
           remove={remove}
           viewers={viewersFor(peon.peonId, sid)}
+          tasks={(
+            <SessionTasksButton
+              base={base}
+              projectId={projectHasTasks ? projectId ?? null : null}
+              peonId={peon.peonId}
+              sessionId={sid}
+              onOpen={onOpenTaskItem}
+            />
+          )}
           onShare={() => setSharingOpen(true)}
         />
       </div>

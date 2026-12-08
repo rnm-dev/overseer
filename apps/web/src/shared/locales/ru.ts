@@ -584,6 +584,8 @@ export const ru: Record<MessageKey, string> = {
   "session.tabs": "Панели сессии",
   "session.tab.files": "Файлы",
   "session.tab.docs": "Документация",
+  "session.tasks.open": "Задачи этой сессии",
+  "session.tasks.openOne": "Открыть задачу {id}",
   "session.files.title": "Файлы проекта",
   "session.files.open": "Показать или скрыть файлы проекта",
   "session.files.noProject": "Эта сессия не привязана к проекту.",

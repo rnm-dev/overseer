@@ -67,6 +67,8 @@ Use [testflight.md](testflight.md) for production iOS signing, archive,
 App Store Connect metadata, upload, and smoke-test preparation.
 Use [app-store-demo-workspace.md](app-store-demo-workspace.md) for the isolated,
 fictional development dataset used in public App Store screenshots.
+Use [unbranded-android.md](unbranded-android.md) for the white-label "Console"
+Android build — it always ships as `dev.console.andy`, never `org.ovrseer.app`.
 
 Before committing:
 

@@ -24,5 +24,7 @@ test("task links and session refs", () => {
   assert.equal(taskIdFromHref("task:../x"), null);
   assert.equal(taskIdFromHref("docs/a.md"), null);
   assert.deepEqual(parseTaskSessionRef("abc", "p1"), { peonId: "p1", sessionId: "abc" });
-  assert.deepEqual(parseTaskSessionRef("p2/abc", "p1"), { peonId: "p2", sessionId: "abc" });
+  // The prefix (a Peon id, or a project key agents write instead) is ignored.
+  assert.deepEqual(parseTaskSessionRef("p2/abc", "p1"), { peonId: "p1", sessionId: "abc" });
+  assert.deepEqual(parseTaskSessionRef("fk/abc", "p1"), { peonId: "p1", sessionId: "abc" });
 });

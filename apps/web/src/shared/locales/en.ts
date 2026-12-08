@@ -582,6 +582,8 @@ export const en = {
   "session.tabs": "Session panes",
   "session.tab.files": "Files",
   "session.tab.docs": "Docs",
+  "session.tasks.open": "Tasks linked to this session",
+  "session.tasks.openOne": "Open task {id}",
   "session.files.title": "Project files",
   "session.files.open": "Toggle project files",
   "session.files.noProject": "This session is not attached to a project.",

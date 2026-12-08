@@ -27,9 +27,13 @@ export function taskIdFromHref(href: string | undefined): string | null {
   return TASK_ID.test(id) ? id : null;
 }
 
-/** A task `sessions` entry: a bare session id, or the older `peon-id/session-id`. */
+/**
+ * A task `sessions` entry: a bare session id, or the older
+ * `peon-id/session-id`. Agents also write `project-key/session-id`, so the
+ * prefix is not trusted: the session is always taken to be on this Peon.
+ * Session ids are UUIDs; one that is not here just opens as not found.
+ */
 export function parseTaskSessionRef(ref: string, currentPeonId: string): { peonId: string; sessionId: string } {
-  const slash = ref.indexOf("/");
-  if (slash > 0 && slash < ref.length - 1) return { peonId: ref.slice(0, slash), sessionId: ref.slice(slash + 1) };
-  return { peonId: currentPeonId, sessionId: ref };
+  const slash = ref.lastIndexOf("/");
+  return { peonId: currentPeonId, sessionId: slash >= 0 && slash < ref.length - 1 ? ref.slice(slash + 1) : ref };
 }

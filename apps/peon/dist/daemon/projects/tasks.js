@@ -288,7 +288,7 @@ Every task is one Markdown file: \`docs/tasks/<status>/<id>-<slug>.md\`.
 id: T-42
 title: Short imperative title
 assignee: someone@example.com
-sessions: [peon-id/session-id]
+sessions: [session-id]
 created: 2026-01-31
 updated: 2026-01-31
 ---
@@ -301,8 +301,9 @@ What needs to be done, why, and how to check it.
   extra keys (\`priority\`, \`labels\`, ...) are allowed.
 - New id: one more than the highest \`T-<n>\` used by any task in any folder
   here, whatever its file is called.
-- Update \`updated\` when you change a task. Add your session to \`sessions\`
-  when you work on it.
+- Update \`updated\` when you change a task. Every session that creates,
+  updates, moves or works on a task appends its own session id (given in its
+  prompt) to \`sessions\`; never remove another session's id.
 
 ## Referring to tasks
 

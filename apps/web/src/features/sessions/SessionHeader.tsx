@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, FolderTree, Share2 } from "lucide-react";
 import { useT } from "../../shared/i18n";
@@ -74,6 +74,8 @@ interface Props {
   remove: () => Promise<void>;
   viewers: PresenceUser[];
   onShare: () => void;
+  // The linked-tasks button, beside the pane tabs; null when there are none.
+  tasks?: ReactNode;
 }
 
 interface SessionHeaderIdentityProps {
@@ -236,7 +238,7 @@ export function SessionHeader(props: Props) {
     peonId, metadataLoading, projectKey, title, draft, setDraft, editing, setEditing,
     savingName, renameNote, setRenameNote, openingMessage, turnTotal,
     usageSummary, paneOpen, paneTab, selectPaneTab, confirmDelete, setConfirmDelete,
-    deleting, deleteNote, setDeleteNote, stopNote, saveName, cancelRename, remove, viewers, onShare,
+    deleting, deleteNote, setDeleteNote, stopNote, saveName, cancelRename, remove, viewers, onShare, tasks,
   } = props;
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -327,6 +329,7 @@ export function SessionHeader(props: Props) {
         actions={(
         <>
           <SessionPresence viewers={viewers} />
+          {tasks}
           {SHARE_BUTTON_VISIBLE && <button type="button" title="Share session" aria-label="Share session" onClick={onShare} className="grid size-7 place-items-center rounded text-ink-muted transition-colors hover-wash hover:text-ink">
             <Share2 size={15} aria-hidden />
           </button>}
@@ -345,6 +348,7 @@ export function SessionHeader(props: Props) {
     actions={(
       <>
         <SessionPresence viewers={viewers} />
+        {tasks}
         <SessionPaneTabs open={paneOpen} tab={paneTab} onSelect={selectPaneTab} />
         {SHARE_BUTTON_VISIBLE && (
         <button

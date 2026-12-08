@@ -543,7 +543,7 @@ function launchProcess(record, prompt, resume, attachments = [], permissionMode,
         .filter((project) => project !== undefined);
     const previewDir = sessionPreviewDir(record.id);
     const project = record.projectKey ? projectStore.get(record.projectKey) : undefined;
-    let systemPromptAppend = buildSystemPrompt(record.expectsOutcome, candidates, previewDir, project, currentSettings.ai.soul, author, record.parentSessionId === null && record.spawnDepth === 0, currentSettings.tasksEnabled !== false);
+    let systemPromptAppend = buildSystemPrompt(record.expectsOutcome, candidates, previewDir, project, currentSettings.ai.soul, author, record.parentSessionId === null && record.spawnDepth === 0, currentSettings.tasksEnabled !== false, record.id);
     // The sign-off rule only when this Peon has sign-offs switched on.
     if (record.origin === "trigger" && settings.get().signoffsEnabled !== false)
         systemPromptAppend += `\n\n${SIGNOFF_TRIGGER_APPEND}`;

@@ -66,8 +66,13 @@ nothing, not even the pointer.
 A task's `sessions` front-matter list is the many-to-many link between tasks
 and sessions. The pointer gives the agent its own session id and tells it to
 append that id to `sessions` of every task it creates, updates, moves or works
-on, never removing others. Entries are bare session ids on this Peon; the older
-`peon-id/session-id` form is still read. The board shows the count on the card;
+on, never removing others. Entries are bare session ids on this Peon. A prefix
+before a slash is ignored: the older `peon-id/session-id` form, and the
+`project-key/session-id` agents sometimes write, both name the session after
+the slash on this Peon. The session header shows a kanban button with the
+linked task's id (or the count, opening a list) that opens the task in the
+side pane; the Flutter client has the same icon beside its files icon
+(`SessionTasksButton` in both). The board shows the count on the card;
 clicking a card opens the task in a window styled like the project-file modal,
 with the linked sessions by title (id when the session is not in the
 loaded list), each linking to the session. Nothing enforces the link: it is as
@@ -152,6 +157,9 @@ in status order wins) and a file without valid front matter (`INVALID_FILE`).
 - No live refresh: the board reloads on open and on Refresh, not when an agent
   moves a file. The [directory watch](project-directory-watch.md) is the
   obvious hook.
-- Flutter client.
+- Flutter client on master. The unbranded "Console" build has a read-only
+  Tasks tab (`apps/client/lib/features/tasks`, see
+  [the unbranded build](client/unbranded-android.md)); it is self-contained
+  and can move to master as is.
 - The write API is reachable only with an operator's browser session, not with
   [automation API](automation-api.md) tokens.
