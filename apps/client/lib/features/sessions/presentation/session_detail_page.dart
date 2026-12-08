@@ -31,6 +31,7 @@ import '../../../shared/models/ai_capabilities.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_bottom_sheet.dart';
 import '../../../shared/widgets/app_navigation_bar.dart';
+import '../../../shared/widgets/fading_text.dart';
 import '../../../shared/widgets/presence_stack.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_models.dart';
@@ -1477,7 +1478,7 @@ class _SessionHeader extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text.rich(
+          FadingText.rich(
             key: const Key('session-title'),
             TextSpan(
               children: [
@@ -1495,9 +1496,6 @@ class _SessionHeader extends StatelessWidget {
                 TextSpan(text: session.displayTitle),
               ],
             ),
-            maxLines: 1,
-            overflow: TextOverflow.fade,
-            softWrap: false,
             style: AppTypography.display(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -1510,12 +1508,9 @@ class _SessionHeader extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
+                    child: FadingText(
                       stats,
                       key: const Key('session-stats'),
-                      maxLines: 1,
-                      overflow: TextOverflow.fade,
-                      softWrap: false,
                       style: AppTypography.mono(
                         fontSize: 11,
                         color: subtitleColor,

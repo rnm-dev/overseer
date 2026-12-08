@@ -51,6 +51,12 @@ Feature-specific widgets may wrap these components to add domain meaning.
 They should not duplicate borders, radii, pressed colors, or touch-target
 geometry. `EntityListTile` is the reference pattern: it retains an entity-level
 API while delegating its visual contract to `AppListTile`.
+
+Single-line text that may not fit uses `FadingText` (or `AppMarkdownPreview`,
+which delegates to it), never `TextOverflow.fade`. Flutter's fade switches to a
+top-to-bottom fade whenever the paragraph exceeds its line limit — a title
+containing a line break is enough. `FadingText` flattens line breaks, clips to
+one line and fades only the trailing edge, and only when the text overflows.
 `AppListTile.titleTrailing` places compact metadata such as presence directly
 after the title while preserving title truncation and shared row geometry.
 

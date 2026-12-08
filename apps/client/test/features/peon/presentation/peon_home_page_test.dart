@@ -21,6 +21,7 @@ import 'package:overseer_mobile/shared/design/theme.dart';
 import 'package:overseer_mobile/shared/design/typography.dart';
 import 'package:overseer_mobile/shared/widgets/app_navigation_bar.dart';
 import 'package:overseer_mobile/shared/widgets/app_option_bottom_sheet.dart';
+import 'package:overseer_mobile/shared/widgets/fading_text.dart';
 import 'package:overseer_mobile/shared/widgets/sidebar_status_edge.dart';
 
 Widget _testPeonHomePage() => PeonHomePage(
@@ -626,8 +627,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(SessionDetailPage), findsOneWidget);
-    final title = tester.widget<Text>(find.byKey(const Key('session-title')));
-    expect(title.textSpan?.toPlainText(), 'Overseer Mobile  selected-session');
+    final title = tester.widget<FadingText>(
+      find.byKey(const Key('session-title')),
+    );
+    expect(title.plainText, 'Overseer Mobile  selected-session');
   });
 
   testWidgets('opens the shared session page in its new-session state', (
@@ -680,9 +683,8 @@ void main() {
     await tester.pump();
     expect(
       tester
-          .widget<Text>(find.byKey(const Key('session-title')))
-          .textSpan
-          ?.toPlainText(),
+          .widget<FadingText>(find.byKey(const Key('session-title')))
+          .plainText,
       'Overseer Mobile  New session',
     );
   });

@@ -25,6 +25,7 @@ import '../../../shared/formatters/activity_timestamp.dart';
 import '../../../shared/widgets/app_navigation_bar.dart';
 import '../../../shared/widgets/app_pinned_section_header.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
+import '../../../shared/widgets/fading_text.dart';
 import '../../../shared/widgets/sidebar_status_edge.dart';
 import '../../../shared/widgets/status_dot.dart';
 
@@ -668,11 +669,8 @@ class _ProjectRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
+                      FadingText(
                         project.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.fade,
-                        softWrap: false,
                         style: AppTypography.display(
                           fontSize: 12.8,
                           fontWeight: FontWeight.w500,

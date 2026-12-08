@@ -25,4 +25,6 @@ void main() {
 bool _allowlisted(String path) =>
     path == 'lib/features/themes/app_theme_package.dart' ||
     path == 'lib/shared/design/colors.dart' ||
-    path == 'lib/shared/widgets/file_view_block.dart';
+    path == 'lib/shared/widgets/file_view_block.dart' ||
+    // Opaque/transparent mask stops: only their alpha is used (dstIn).
+    path == 'lib/shared/widgets/fading_text.dart';

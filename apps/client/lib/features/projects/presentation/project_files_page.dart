@@ -9,6 +9,7 @@ import '../../../shared/design/typography.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../../shared/widgets/app_navigation_bar.dart';
+import '../../../shared/widgets/fading_text.dart';
 import '../application/project_files_controller.dart';
 import '../domain/project_models.dart';
 import 'project_file_actions.dart';
@@ -82,12 +83,9 @@ class ProjectFilesPage extends ConsumerWidget {
                     ),
                   ),
                   if (key != null && key.isNotEmpty)
-                    Text(
+                    FadingText(
                       _titleize(key),
                       key: const Key('project-files-project'),
-                      maxLines: 1,
-                      overflow: TextOverflow.fade,
-                      softWrap: false,
                       style: AppTypography.mono(
                         fontSize: 9,
                         color: colors.secondary,

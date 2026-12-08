@@ -20,6 +20,7 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/confirmation_bottom_sheet.dart';
 import '../../../shared/widgets/loading_shimmer.dart';
 import '../../../shared/widgets/presence_stack.dart';
+import '../../../shared/widgets/fading_text.dart';
 import '../../../shared/widgets/sidebar_status_edge.dart';
 import '../application/sessions_controller.dart';
 import '../domain/session_models.dart';

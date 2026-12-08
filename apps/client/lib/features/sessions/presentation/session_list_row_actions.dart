@@ -121,12 +121,9 @@ class SessionWorkItem extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        child: FadingText(
                           key: Key('session-title-${session.sessionId}'),
                           session.displayTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.fade,
-                          softWrap: false,
                           style: AppTypography.chatMessage(
                             fontWeight: FontWeight.w500,
                           ),
@@ -171,9 +168,6 @@ class SessionWorkItem extends StatelessWidget {
                         child: AppMarkdownPreview(
                           key: Key('session-preview-${session.sessionId}'),
                           data: preview,
-                          maxLines: 1,
-                          overflow: TextOverflow.fade,
-                          softWrap: false,
                           style: AppTypography.body(
                             fontSize: 10.6,
                             color: AppThemePalette.of(context).inkFaint,

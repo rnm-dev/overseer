@@ -28,6 +28,7 @@ import 'package:overseer_mobile/shared/design/theme.dart';
 import 'package:overseer_mobile/shared/design/typography.dart';
 import 'package:overseer_mobile/shared/models/ai_capabilities.dart';
 import 'package:overseer_mobile/shared/widgets/app_navigation_bar.dart';
+import 'package:overseer_mobile/shared/widgets/fading_text.dart';
 import 'package:overseer_mobile/shared/widgets/presence_stack.dart';
 
 void main() {
@@ -864,13 +865,14 @@ void main() {
     expect(find.byTooltip('Open project files'), findsOneWidget);
     expect(tester.getSize(find.byKey(const Key('session-navbar'))).height, 56);
 
-    final title = tester.widget<Text>(find.byKey(const Key('session-title')));
-    final titleSpan = title.textSpan! as TextSpan;
+    final title = tester.widget<FadingText>(
+      find.byKey(const Key('session-title')),
+    );
+    final titleSpan = title.span! as TextSpan;
     expect(
       titleSpan.toPlainText(),
       'Overseer Mobile  Build the session screen',
     );
-    expect(title.overflow, TextOverflow.fade);
     expect(
       (titleSpan.children!.first as TextSpan).style?.color,
       AppThemePackages.bundled.first.warning,
@@ -919,7 +921,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final subtitle = tester.widget<Text>(
+    final subtitle = tester.widget<FadingText>(
       find.byKey(const Key('session-stats')),
     );
     expect(subtitle.style?.color, AppThemePackages.bundled[1].inkFaint);
@@ -957,8 +959,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final title = tester.widget<Text>(find.byKey(const Key('session-title')));
-    expect(title.textSpan?.toPlainText(), 'Opening request');
+    final title = tester.widget<FadingText>(
+      find.byKey(const Key('session-title')),
+    );
+    expect(title.plainText, 'Opening request');
     expect(find.byKey(const Key('session-stats')), findsNothing);
   });
 

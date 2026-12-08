@@ -10,6 +10,7 @@ import 'package:overseer_mobile/features/sessions/presentation/session_list.dart
 import 'package:overseer_mobile/shared/design/colors.dart';
 import 'package:overseer_mobile/shared/design/theme.dart';
 import 'package:overseer_mobile/shared/widgets/app_markdown.dart';
+import 'package:overseer_mobile/shared/widgets/fading_text.dart';
 import 'package:overseer_mobile/shared/widgets/sidebar_status_edge.dart';
 
 void main() {
@@ -138,7 +139,10 @@ void main() {
       everyElement(isNull),
     );
     expect(
-      tester.widget<Text>(find.text('Markdown session')).style?.fontSize,
+      tester
+          .widget<FadingText>(find.byKey(const Key('session-title-markdown')))
+          .style
+          ?.fontSize,
       14,
     );
     expect(preview.style.fontSize, 10.6);
@@ -189,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final title = find.byKey(const Key('session-title-scaled-title'));
-    expect(tester.widget<Text>(title).overflow, TextOverflow.fade);
+    expect(tester.widget(title), isA<FadingText>());
     expect(tester.getSize(title).height, greaterThan(20));
     expect(tester.takeException(), isNull);
   });

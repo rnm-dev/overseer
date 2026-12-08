@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/design/colors.dart';
 import '../../../shared/design/typography.dart';
+import '../../../shared/widgets/fading_text.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../application/ai_stats_controller.dart';
 import '../domain/ai_stats_models.dart';
@@ -653,10 +654,8 @@ class _MiniStat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          FadingText(
             value,
-            maxLines: 1,
-            overflow: TextOverflow.fade,
             style: AppTypography.mono(
               fontSize: 14,
               fontWeight: FontWeight.w600,

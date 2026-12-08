@@ -5,6 +5,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../design/typography.dart';
+import 'fading_text.dart';
 
 /// Selectable GitHub-Flavored Markdown for conversational content.
 class AppMarkdown extends StatelessWidget {
@@ -117,11 +118,17 @@ class AppMarkdownPreview extends StatelessWidget {
   final String data;
   final TextStyle style;
   final int maxLines;
+
+  /// [TextOverflow.fade] renders one line through [FadingText], which only
+  /// ever fades horizontally; [maxLines] and [softWrap] are then ignored.
   final TextOverflow overflow;
   final bool softWrap;
 
   @override
   Widget build(BuildContext context) {
+    if (overflow == TextOverflow.fade) {
+      return FadingText.rich(_inlineMarkdownSpan(context, data, style));
+    }
     return RichText(
       text: _inlineMarkdownSpan(context, data, style),
       maxLines: maxLines,
