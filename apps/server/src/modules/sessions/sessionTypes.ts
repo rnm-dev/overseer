@@ -76,6 +76,8 @@ export interface ListOptions {
   // Any of these project keys; the session list filter can pick several.
   projectKeys?: string[];
   projectId?: string;
+  // Exactly these sessions: a task's linked sessions (docs/project-task-files.md).
+  sessionIds?: string[];
   status?: string;
   // Case-insensitive substring match over the session title and its prompt
   // preview. Search is a filter on this one projection, not a second query path.

@@ -167,6 +167,8 @@ export function registerFleetRoutes(router: express.Router): void {
       // The sidebar filter may repeat it to ask for several projects at once.
       const projectKeys = [req.query.projectKey].flat().filter((key): key is string => typeof key === "string" && key.length > 0).slice(0, 100);
       const projectKey = projectKeys.length === 1 ? projectKeys[0] : undefined;
+      // A task asks for the sessions it links, by id (repeatable).
+      const sessionIds = [req.query.sessionId].flat().filter((id): id is string => typeof id === "string" && id.length > 0).slice(0, 100);
       const mine = req.query.mine === "true" || req.query.mine === "1";
       const limit = Number.parseInt(String(req.query.limit ?? "50"), 10) || 50;
       const offset = Number.parseInt(String(req.query.offset ?? "0"), 10) || 0;
@@ -181,6 +183,7 @@ export function registerFleetRoutes(router: express.Router): void {
         peonId,
         projectKey,
         projectKeys: projectKeys.length > 1 ? projectKeys : undefined,
+        sessionIds: sessionIds.length ? sessionIds : undefined,
         status,
         authors: mine ? [req.user!.email, req.user!.githubLogin ?? ""] : undefined,
         perPeonLimit: peonId || projectKeys.length ? undefined : 50,

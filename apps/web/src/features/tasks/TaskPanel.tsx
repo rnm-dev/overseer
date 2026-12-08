@@ -10,28 +10,58 @@ import { Link } from "react-router";
 import { usePeon } from "../fleet/context";
 import { parseTaskSessionRef } from "./taskLinks";
 import type { ProjectTask, ProjectTaskBoard } from "./PeonTasks";
+import { SessionSidebarList } from "../sessions/SessionSidebarList";
+import { sessionFromIndex, type IndexedSessionLite, type SessionLite } from "../sessions/sessionList";
 
-// The sessions named in a task's `sessions`, by title when this Peon's list
-// has them, each a link to the session.
+const noViewers = () => [];
+const unsupported = async () => { throw new Error("unsupported"); };
+
+// The sessions named in a task's `sessions`, as the sidebar shows them:
+// working edge, title, presence, last message and time. Rows come from the
+// workspace session index by id; a row the sidebar already holds wins, since
+// that one is kept live. Ids the index does not know are listed bare.
 export function TaskSessionList({ task }: { task: ProjectTask }) {
   const t = useT();
-  const { peon, sessions, sessionHref } = usePeon();
+  const { peon, wsId, sessions, sessionHref, viewersFor, renameSession, deleteSession } = usePeon();
+  const refs = task.sessions.map((ref) => parseTaskSessionRef(ref, peon.peonId));
+  const query = refs.map((ref) => `sessionId=${encodeURIComponent(ref.sessionId)}`).join("&");
+  const indexed = useApiResource<{ sessions: IndexedSessionLite[] }>(refs.length ? `/workspaces/${encodeURIComponent(wsId)}/sessions?${query}&limit=100` : null, { noStore: true });
+  const fetched = new Map((indexed.data?.sessions ?? []).map((row) => [`${row.peonId ?? ""}/${row.sessionId}`, sessionFromIndex(row)]));
+  const rows: SessionLite[] = [];
+  const missing: string[] = [];
+  for (const ref of refs) {
+    const live = ref.peonId === peon.peonId ? sessions?.find((s) => s.id === ref.sessionId) : undefined;
+    const row = live ?? fetched.get(`${ref.peonId}/${ref.sessionId}`);
+    if (row) rows.push({ ...row, peonId: row.peonId ?? ref.peonId });
+    else if (indexed.data) missing.push(ref.sessionId);
+  }
+  const peonIdFor = (session: SessionLite) => session.peonId ?? peon.peonId;
+  const hrefFor = (peonId: string, sessionId: string) => sessionHref?.(peonId, sessionId) ?? `/peons/${encodeURIComponent(peonId)}/sessions/${encodeURIComponent(sessionId)}`;
+
   return (
     <section className="mt-6 border-t border-edge-subtle pt-4">
       <h2 className="font-display text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("proj.tasks.sessions")}</h2>
-      {task.sessions.length === 0 && <p className="mt-2 text-xs text-ink-faint">{t("proj.tasks.noSessions")}</p>}
-      <ul className="mt-2 space-y-1">
-        {task.sessions.map((ref) => {
-          const { peonId, sessionId } = parseTaskSessionRef(ref, peon.peonId);
-          const known = peonId === peon.peonId ? sessions?.find((s) => s.id === sessionId) : undefined;
-          const href = sessionHref?.(peonId, sessionId) ?? `/peons/${encodeURIComponent(peonId)}/sessions/${encodeURIComponent(sessionId)}`;
-          return (
-            <li key={ref} className="truncate">
-              <Link to={href} className="text-accent-strong hover:underline" title={ref}>{known?.title || sessionId}</Link>
-            </li>
-          );
-        })}
-      </ul>
+      {refs.length === 0 && <p className="mt-2 text-xs text-ink-faint">{t("proj.tasks.noSessions")}</p>}
+      {indexed.loading && !indexed.data && refs.length > 0 && <div className="loading-spinner mt-3" role="status" />}
+      {rows.length > 0 && (
+        <div className="-mx-3 mt-1 not-prose">
+          <SessionSidebarList
+            sessions={rows}
+            appearance="panel"
+            flush
+            to={(session) => hrefFor(peonIdFor(session), session.id)}
+            peonIdFor={peonIdFor}
+            viewersFor={viewersFor ?? noViewers}
+            onRename={renameSession ?? unsupported}
+            onDelete={deleteSession ?? unsupported}
+          />
+        </div>
+      )}
+      {missing.length > 0 && (
+        <ul className="mt-1 space-y-0.5 font-mono text-[0.6875rem] text-ink-faint">
+          {missing.map((id) => <li key={id} className="truncate"><Link to={hrefFor(peon.peonId, id)} className="hover:underline">{id}</Link></li>)}
+        </ul>
+      )}
     </section>
   );
 }
