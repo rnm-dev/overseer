@@ -171,6 +171,7 @@ export const en = {
   "proj.tasks.sessions": "Sessions",
   "proj.tasks.sessionCount": "{count} sess.",
   "proj.tasks.task": "Task",
+  "proj.tasks.noSessions": "No session has worked on this task yet.",
   "proj.tasks.openFile": "Open the task file",
   "proj.tasks.notFound": "There is no task {id} on this project's board.",
   "proj.tasks.loading": "Loading tasks…",

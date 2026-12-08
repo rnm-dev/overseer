@@ -16,10 +16,10 @@ import type { ProjectTask, ProjectTaskBoard } from "./PeonTasks";
 export function TaskSessionList({ task }: { task: ProjectTask }) {
   const t = useT();
   const { peon, sessions, sessionHref } = usePeon();
-  if (task.sessions.length === 0) return null;
   return (
     <section className="mt-6 border-t border-edge-subtle pt-4">
       <h2 className="font-display text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("proj.tasks.sessions")}</h2>
+      {task.sessions.length === 0 && <p className="mt-2 text-xs text-ink-faint">{t("proj.tasks.noSessions")}</p>}
       <ul className="mt-2 space-y-1">
         {task.sessions.map((ref) => {
           const { peonId, sessionId } = parseTaskSessionRef(ref, peon.peonId);

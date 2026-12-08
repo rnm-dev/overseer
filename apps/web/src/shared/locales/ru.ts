@@ -173,6 +173,7 @@ export const ru: Record<MessageKey, string> = {
   "proj.tasks.sessions": "Сессии",
   "proj.tasks.sessionCount": "{count} сесс.",
   "proj.tasks.task": "Задача",
+  "proj.tasks.noSessions": "С этой задачей ещё не работала ни одна сессия.",
   "proj.tasks.openFile": "Открыть файл задачи",
   "proj.tasks.notFound": "На доске этого проекта нет задачи {id}.",
   "proj.tasks.loading": "Загрузка задач…",
