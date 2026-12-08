@@ -843,7 +843,7 @@ function PeonSessionDetailPage() {
   );
   // On a wide viewport an opened file lives in the side pane, so the chat
   // stays readable beside it; the pane makes room the way the tree does.
-  const fileDocked = paneViewport && Boolean((headerIdentity.projectKey && projectFilePreview) || artifactPreview);
+  const fileDocked = paneViewport && Boolean((headerIdentity.projectKey && projectFilePreview) || artifactPreview || (projectHasTasks && taskPreview));
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("session-files-open", filesOpen || fileDocked);
