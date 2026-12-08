@@ -1,7 +1,10 @@
 # Peon 1.6.0 preparation
 
-Scope: `@rnm-dev/peon@1.6.0` (OVSR-627); npm currently serves 1.5.0.
-Preparation does not publish npm or create the immutable `peon-v1.6.0` tag.
+Scope: `@rnm-dev/peon@1.6.0` (OVSR-627). **Published** on 2026-12-08: npm
+`latest` is 1.6.0, shasum `825723295dd4e40c5d68a8c8b0d31139d31d13b2`, the
+archive prepared below byte for byte. Tag `peon-v1.6.0` is on `bd891259`. A
+clean registry install reported 1.6.0, registered all four drivers and ran
+`peon --help`.
 
 ## Changes
 
@@ -38,7 +41,3 @@ Importing one driver module on its own first fails with a circular-import
 error; `opencodeDriver.js` in 1.5.0 does the same, and the daemon never loads
 them that way.
 SHA-256: `ac4ddaf680e4d6795414111aa458bc1e7a9868b65905b469cff26b58e9c803e4`.
-
-Before publishing, confirm npm still serves 1.5.0, tag the clean release
-commit `peon-v1.6.0`, publish that archive (or a repack whose SHA matches) and
-verify a clean registry installation.
